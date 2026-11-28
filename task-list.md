@@ -174,6 +174,85 @@
   - Testcontainers 기반이면 Docker가 필요함
   - 테스트 클래스 이름은 가안. 기존 통합 테스트 명명 패턴이 있으면 Coder가 거기에 맞춘다
 
+### TASK-007: 재고 차감·복구 시 상품 상태 자동 변경 제한 (숨김 상품 재노출 버그)
+- 상태: ✅
+- 복잡도: LOW
+- 의존: 없음
+- verify: `./gradlew test --tests "com.commerce.pagopa.catalog.domain.ProductTest"`
+- 확정된 결정 (2026-11-29 사용자 답변):
+  - 상품 상태 변경은 **명시적 API로만** 한다. 예외는 재고 0 → `SOLD_OUT` 하나뿐
+  - 재고 복구 시 `SOLD_OUT → ACTIVE` 자동 전환도 **제거** (옵션 A). 품절 해제는 TASK-008 API로 한다
+- 구현 범위:
+  - src/test/java/com/commerce/pagopa/catalog/domain/ProductTest.java (신규, **먼저** 작성 → red 확인)
+  - src/main/java/com/commerce/pagopa/catalog/domain/Product.java (`increaseStock`, `decreaseStock`)
+- 완료 기준:
+  - [x] `decreaseStock`: 재고가 0이 될 때 `ACTIVE`일 때만 `SOLD_OUT`. `HIDDEN`·`INACTIVE`는 유지
+  - [x] `increaseStock`: 재고 수량만 변경하고 상태는 바꾸지 않음
+  - [x] 단위 테스트 통과 (`ProductTest` 11/11)
+- 메모:
+  - 버그 경로: `HIDDEN` → 주문으로 재고 0 → `SOLD_OUT`(숨김 정보 사라짐) → 주문 취소로 재고 복구 → `ACTIVE`(재노출)
+  - `increaseStock`은 `ProductStockApiService.restoreStocks`를 거쳐 **주문 취소**와 **판매자 재고 추가**(`PATCH /api/v1/sellers/products/{productId}/stock`, `POST /seller/products/{productId}/stock`)가 함께 사용함 → 판매자가 재고를 추가해도 품절이 풀리지 않음
+  - [Coder 기록 2026-11-29] red 확인: 구현 전 11개 중 6개 FAILED (버그 경로만). 구현 후 11/11 통과
+  - [Coder 기록] 전체 테스트: 151개 중 49개 FAILED — Docker가 꺼져 있어 Testcontainers 기반 통합 테스트(컨텍스트 로드)가 실패함 (`Could not find a valid Docker environment`). Docker를 켜고 다시 돌려야 함. `ApplicationModulithTest` 통과. 상품 상태를 검증하는 기존 테스트는 없음 (`StockConcurrencyTest`는 재고 수량만 검증)
+
+### TASK-008: 품절 해제 API (SOLD_OUT → ACTIVE)
+- 상태: 🔲
+- 복잡도: MEDIUM
+- 의존: TASK-007
+- verify: (정해지면 기록) `*ControllerTest` + `ProductApiServiceTest` + `ProductTest`
+- 배경: TASK-007에서 재고 복구 시 자동으로 `ACTIVE`로 바꾸는 로직을 없앴기 때문에, 품절된 상품은 재고가 복구되어도 이 API를 부르기 전까지 `SOLD_OUT`으로 남는다
+- 구현 범위 (가안 — TASK-004/005 패턴):
+  - merchant: `SellerProductController`에 엔드포인트 추가 + `SellerProductControllerTest` (**테스트 먼저**)
+  - catalog: `ProductApi`에 메서드 추가 → `ProductApiService` 구현 (`findByIdForUpdateOrThrow` 락 사용) → `Product` 도메인 메서드
+  - `ErrorCode`: 품절 상태가 아닐 때 / 재고가 0일 때 쓸 에러코드
+- 완료 기준 (가안):
+  - [ ] `SOLD_OUT`이고 재고가 1 이상이면 `ACTIVE`로 변경, `ProductSummary` 반환
+  - [ ] `SOLD_OUT`이 아니면 409
+  - [ ] 재고가 0이면 해제 불가 (409 또는 400)
+  - [ ] 상품을 등록한 판매자만 호출 가능 (403), 상품 없음 404, `productId` `@Positive`
+  - [ ] Critic APPROVE
+- 결정 필요 (구현 전 사용자 확인):
+  - 엔드포인트 경로·메서드: 기존 `PATCH /api/v1/sellers/products/{productId}`는 바디 없이 HIDDEN으로 바꾸는 데 쓰고 있음 → 별도 경로(예: `PATCH /{productId}/resume`)로 할지, 상태 바디를 받는 방식으로 바꿀지 (블로킹 이슈 #1과 연결)
+  - 호출 주체: 판매자만인지, 관리자도 포함인지
+  - 해제 가능한 상태: `SOLD_OUT`만인지, `HIDDEN`·`INACTIVE` 해제(숨김 해제)까지 포함할지
+- 메모:
+  - pagopa-web `src/pages/admin/AdminProductsPage.js:76`이 `/admin/products/{productId}/status`에 `{status}` 바디를 보내고 있지만 **백엔드에 이 엔드포인트가 없음** (2026-11-29 grep 기준). 관리자 상태 변경 API로 이 태스크와 합칠지 정해야 함
+
+### TASK-009: OSIV 비활성화 — 숨김 처리가 잠금 전 재고 값을 덮어쓰는 버그 (lost update)
+- 상태: 🔲
+- 복잡도: MEDIUM (설정은 한 줄, 영향 범위는 앱 전체)
+- 의존: 없음 (**새 브랜치**에서 작업, 예: `fix/disable-open-in-view`)
+- verify: `./gradlew test` 전체 (Docker 켠 상태) + 신규 회귀 테스트
+- 확정된 결정 (2026-11-29 사용자 답변):
+  - 해결 방법: **`spring.jpa.open-in-view=false`** (옵션 B). `@DynamicUpdate`는 쓰지 않음
+  - 검토했지만 채택하지 않은 안: 잠금 후 `refresh`, 소유권 검사를 스칼라 조회로 분리, 잠금 안에서 소유권 검사(`CartItemService` 패턴), `@Version`, `status`만 바꾸는 JPQL UPDATE
+- 버그 경로:
+  1. `open-in-view` 설정이 없음 → 기본값 `true` → 요청 전체가 영속성 컨텍스트 하나를 공유
+  2. `@PreAuthorize("@sellerProductOwnerValidator.isOwner(...)")` → `productApi.get()`이 `Product`를 잠금 없이 로드 (재고 = 잠금 전 값)
+  3. `ProductApiService.hide` → `findByIdForUpdateOrThrow`가 `SELECT ... FOR UPDATE`로 행은 잠그지만, Hibernate는 이미 관리 중인 인스턴스를 반환하고 상태를 갱신하지 않음
+  4. 2~3 사이에 주문으로 재고가 차감·커밋되면, 숨김 처리 시 전체 컬럼 UPDATE에 잠금 전 `stock_quantity`가 기록됨
+- 구현 범위:
+  - src/test/java/... 회귀 테스트 (신규, **먼저** 작성 → red 확인). 가안: 같은 요청 안에서 소유권 검사로 상품을 먼저 로드 → 다른 트랜잭션에서 재고 차감·커밋 → 숨김 호출 → DB의 `stock_quantity`가 차감된 값인지 검증. 위치·방식(MockMvc 통합 테스트 vs 서비스 수준)은 Coder가 기존 통합 테스트 패턴을 보고 정함
+  - src/main/resources/application.yml (`spring.jpa.open-in-view: false`)
+  - config/application-dev.yml, config/application-local.yml, src/test/resources/application-test.yml — 프로필별로 값을 덮어쓰는지 확인하고 일관성을 맞춤 (application-local.yml은 커밋 금지 대상인지 먼저 확인, CLAUDE.md §7)
+- 영향 점검 (OSIV를 끄면 트랜잭션 밖 지연 로딩에서 `LazyInitializationException` 발생):
+  - [ ] 지연 연관관계가 있는 엔티티: `AssistantMessage`, `Cart`, `CartItem`, `Category`, `Product`, `ProductImage`, `RefreshToken`, `User`, `UserRole`, `Delivery`, `Order`, `OrderItem`, `Review`, `ReviewImage`
+  - [ ] 보안 계층에서 `User` 엔티티를 다루는 곳: `CustomOAuth2UserService`, `CustomOAuth2User`, `AuthenticatedUser`, `CustomUserDetails`, OAuth2 성공 핸들러 → 트랜잭션 밖에서 `roles` 같은 지연 연관을 읽는지 확인
+  - [ ] `OwnerValidator` 구현체 3개: `SellerProductOwnerValidator`(ProductSummary DTO), `OrderOwnerValidator`(`Order` 엔티티), `ReviewOwnerValidator`(`Review` 엔티티) → `extractOwnerId`가 트랜잭션 안에서 끝나는지 확인
+  - [ ] 서버 렌더링 화면(templates/admin, templates/seller): Model에 엔티티가 아니라 DTO가 들어가는지 확인
+  - [ ] SSE/스트리밍 경로: `AssistantController`, `AssistantChatService`, `SpringAiAnswerGenerator` → 응답 스트림 중 엔티티 지연 로딩이 있는지 확인
+  - [ ] 이벤트 리스너(`SearchHistoryEventListener`, `ImageEventListener`, `PaymentApprovalEventListener`, `PaymentCancellationEventListener`, `RecommendationEventListener`) → 트랜잭션 경계 확인
+- 완료 기준:
+  - [ ] 회귀 테스트가 수정 전 red, 수정 후 green
+  - [ ] 기동 로그에 `spring.jpa.open-in-view is enabled by default` 경고가 없음
+  - [ ] `./gradlew test` 전체 통과 (Docker 켠 상태, `ApplicationModulithTest` 포함)
+  - [ ] 위 영향 점검 목록에서 깨지는 곳이 있으면 서비스 계층에서 fetch join이나 DTO 변환으로 고침 (범위가 커지면 보고 후 별도 태스크로 분리)
+  - [ ] Critic APPROVE
+- 메모:
+  - 근거: 이미 로드된 엔티티는 잠금 쿼리를 해도 갱신되지 않음 — [Hibernate Discourse](https://discourse.hibernate.org/t/hibernate-l1-cache-pessimistic-write-lock-question/5355), [Vlad Mihalcea](https://vladmihalcea.com/hibernate-application-level-repeatable-reads/). OSIV 기본값 경고 — [Baeldung](https://www.baeldung.com/spring-open-session-in-view)
+  - `OrderOwnerValidator`도 `Order` 엔티티를 미리 로드하므로, 주문 취소 경로에 같은 문제가 있을 수 있음 (미확인). OSIV를 끄면 함께 해결되는지 점검 목록에서 확인
+  - API 응답 DTO 변경 없음 예상 → pagopa-web 수정 없음 예상
+
 ## 완료된 태스크
 
 | ID | 태스크명 | 완료일 | Critic 판정 |
@@ -183,6 +262,7 @@
 | TASK-003 | 메시지 삭제 — Service·Repository 구현 + ServiceTest | 2026-11-28 | APPROVE |
 | TASK-004 | 상품 숨김 — Controller PATCH 엔드포인트 + ControllerTest | 2026-11-29 | APPROVE |
 | TASK-005 | 상품 숨김 — catalog ProductApi.hide 구현 + SellerProductService 연결 | 2026-11-29 | APPROVE |
+| TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | 미검토 |
 
 ## 블로킹 이슈
 
