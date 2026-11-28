@@ -61,6 +61,22 @@ public record AssistantStreamEventResponseDto(
         );
     }
 
+    public static AssistantStreamEventResponseDto cancelled(
+            Long conversationId,
+            Long userMessageId
+    ) {
+        return new AssistantStreamEventResponseDto(
+                "cancelled",
+                conversationId,
+                userMessageId,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
     public static AssistantStreamEventResponseDto failed(
             String errorCode
     ) {

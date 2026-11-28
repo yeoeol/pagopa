@@ -1,5 +1,6 @@
 package com.commerce.pagopa.assistant.chat.application;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import com.commerce.pagopa.assistant.chat.application.dto.response.AssistantHist
 import com.commerce.pagopa.assistant.chat.application.dto.response.AssistantMessageResponseDto;
 import com.commerce.pagopa.assistant.chat.application.dto.response.AssistantStreamEventResponseDto;
 import com.commerce.pagopa.assistant.chat.application.dto.response.GeneratedAnswer;
+import com.commerce.pagopa.assistant.chat.application.exception.AssistantGenerationCancelledException;
 import com.commerce.pagopa.assistant.chat.application.exception.AssistantModelException;
 import com.commerce.pagopa.global.exception.BusinessException;
 import com.commerce.pagopa.global.response.ErrorCode;
@@ -25,6 +27,7 @@ public class AssistantChatService {
 
     private final AssistantAnswerGenerator answerGenerator;
     private final AssistantHistoryService historyService;
+    private final AssistantGenerationCancellation generationCancellation;
 
     public AssistantMessageResponseDto chat(
             Long userId,
@@ -76,7 +79,13 @@ public class AssistantChatService {
                 requestDto.message()
         );
 
+        Long userMessageId = userMessage.messageId();
+
         return Flux.defer(() -> {
+            AtomicBoolean cancelled = new AtomicBoolean();
+            // 생성 중 USER 메시지가 삭제되면 모델 스트림을 끊는다. 버퍼에 쌓인 답변은 저장하지 않고 버린다
+            Mono<Boolean> deleted = generationCancellation.register(userMessageId)
+                    .doOnNext(signal -> cancelled.set(true));
             StringBuilder contentBuffer = new StringBuilder();
             AtomicLong inputTokens = new AtomicLong();
             AtomicLong outputTokens = new AtomicLong();
@@ -106,8 +115,9 @@ public class AssistantChatService {
 
             Mono<AssistantStreamEventResponseDto> completed = Mono
                     .fromCallable(
-                            () -> historyService.saveAssistantMessage(
+                            () -> historyService.saveAssistantMessageIfUserMessageExists(
                                     conversationId,
+                                    userMessageId,
                                     new GeneratedAnswer(
                                             contentBuffer.toString(),
                                             inputTokens.get(),
@@ -138,6 +148,26 @@ public class AssistantChatService {
                     deltas,
                     completed
             )
+                    .takeUntilOther(deleted)
+                    .concatWith(
+                            Mono.fromSupplier(
+                                    () -> cancelled.get()
+                                            ? AssistantStreamEventResponseDto.cancelled(
+                                                    conversationId,
+                                                    userMessageId
+                                            )
+                                            : null
+                            )
+                    )
+                    .onErrorResume(
+                            AssistantGenerationCancelledException.class,
+                            exception -> Mono.just(
+                                    AssistantStreamEventResponseDto.cancelled(
+                                            conversationId,
+                                            userMessageId
+                                    )
+                            )
+                    )
                     .onErrorResume(
                             exception -> Mono.fromCallable(() -> {
                                 historyService.markGenerationFailed(
@@ -148,7 +178,8 @@ public class AssistantChatService {
                                 );
                             })
                                     .subscribeOn(Schedulers.boundedElastic())
-                    );
+                    )
+                    .doFinally(signal -> generationCancellation.unregister(userMessageId));
         });
     }
 }

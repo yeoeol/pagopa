@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
         AssistantHistoryService.class,
+        AssistantGenerationCancellation.class,
         AssistantConversationService.class,
         QueryDSLConfig.class,
         JpaConfig.class
@@ -190,6 +191,39 @@ class AssistantConversationConcurrencyTest {
         messageTask.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         closeTask.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
+        assertClosedWithMessageCount(1);
+    }
+
+    @Test
+    @DisplayName("종료 트랜잭션이 커밋 전이면 메시지 삭제는 대기했다가 CLOSED 예외로 실패하고 메시지는 남는다")
+    void delete_waitsForClose_thenFailsWithClosed() throws Exception {
+        Long messageId = historyService.saveUserMessage(userId, conversationId, "안녕하세요")
+                .messageId();
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch releaseClose = new CountDownLatch(1);
+
+        Future<?> closeTask = executor.submit(
+                () -> transactionTemplate.executeWithoutResult(status -> {
+                    conversationService.close(userId, conversationId);
+                    locked.countDown();
+                    await(releaseClose);
+                })
+        );
+        assertThat(locked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+        Future<?> deleteTask = executor.submit(
+                () -> historyService.delete(userId, conversationId, messageId)
+        );
+
+        assertBlocked(deleteTask);
+        releaseClose.countDown();
+        closeTask.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        assertThatThrownBy(() -> deleteTask.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                .hasCauseInstanceOf(BusinessException.class)
+                .cause()
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ASSISTANT_CONVERSATION_CLOSED);
         assertClosedWithMessageCount(1);
     }
 

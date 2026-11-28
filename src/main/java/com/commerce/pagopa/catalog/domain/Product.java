@@ -138,19 +138,28 @@ public class Product extends BaseTimeEntity {
         image.assignProduct(this);
     }
 
+    // 재고만 변경한다. 상태 변경(SOLD_OUT 해제 포함)은 명시적 API로만 한다.
     public void increaseStock(int quantity) {
         this.stockQuantity += quantity;
-        if (this.status == ProductStatus.SOLD_OUT && this.stockQuantity > 0) {
-            this.status = ProductStatus.ACTIVE;
-        }
     }
 
+    // 상태 자동 변경은 ACTIVE → SOLD_OUT(재고 0)만 허용한다. HIDDEN·INACTIVE는 유지한다.
     public void decreaseStock(int quantity) {
         validateEnoughStock(quantity);
         this.stockQuantity -= quantity;
-        if (this.stockQuantity <= 0) {
+        if (this.stockQuantity <= 0 && this.status == ProductStatus.ACTIVE) {
             this.status = ProductStatus.SOLD_OUT;
         }
+    }
+
+    public void hide() {
+        if (this.status == ProductStatus.HIDDEN) {
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_ALREADY_HIDDEN,
+                    "productId=%d".formatted(this.id)
+            );
+        }
+        this.status = ProductStatus.HIDDEN;
     }
 
     private void validateEnoughStock(int quantity) {
