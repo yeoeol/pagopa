@@ -42,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
         AssistantHistoryService.class,
+        AssistantGenerationCancellation.class,
         AssistantConversationService.class,
         QueryDSLConfig.class,
         JpaConfig.class

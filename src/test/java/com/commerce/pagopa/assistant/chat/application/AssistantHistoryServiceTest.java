@@ -8,6 +8,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.commerce.pagopa.assistant.chat.application.dto.response.GeneratedAnswer;
+import com.commerce.pagopa.assistant.chat.application.exception.AssistantGenerationCancelledException;
 import com.commerce.pagopa.assistant.chat.domain.AssistantConversation;
 import com.commerce.pagopa.assistant.chat.domain.AssistantConversationRepository;
 import com.commerce.pagopa.assistant.chat.domain.AssistantMessage;
@@ -15,6 +17,7 @@ import com.commerce.pagopa.assistant.chat.domain.AssistantMessageRepository;
 import com.commerce.pagopa.global.exception.BusinessException;
 import com.commerce.pagopa.global.response.ErrorCode;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -31,6 +34,7 @@ class AssistantHistoryServiceTest {
 
     private AssistantConversationRepository conversationRepository;
     private AssistantMessageRepository messageRepository;
+    private AssistantGenerationCancellation generationCancellation;
     private AssistantHistoryService historyService;
 
     @BeforeEach
@@ -39,7 +43,8 @@ class AssistantHistoryServiceTest {
         messageRepository = mock(AssistantMessageRepository.class);
         // default 메서드는 mock이 null을 반환하므로 실제 구현(findById + orElseThrow)을 타게 한다
         given(messageRepository.findByIdOrThrow(any())).willCallRealMethod();
-        historyService = new AssistantHistoryService(conversationRepository, messageRepository);
+        generationCancellation = mock(AssistantGenerationCancellation.class);
+        historyService = new AssistantHistoryService(conversationRepository, messageRepository, generationCancellation);
     }
 
     @Test
@@ -53,6 +58,7 @@ class AssistantHistoryServiceTest {
         historyService.delete(USER_ID, CONVERSATION_ID, MESSAGE_ID);
 
         verify(messageRepository).delete(message);
+        verify(generationCancellation).cancelAfterCommit(MESSAGE_ID);
     }
 
     @Test
@@ -123,6 +129,49 @@ class AssistantHistoryServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ASSISTANT_MESSAGE_NOT_OWNER);
         verify(messageRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("생성 중 USER 메시지가 삭제됐으면 실패 표시를 건너뛰고 예외를 던지지 않는다")
+    void markGenerationFailed_deletedMessage_doesNothing() {
+        given(messageRepository.findById(MESSAGE_ID)).willReturn(Optional.empty());
+
+        assertThatCode(() -> historyService.markGenerationFailed(MESSAGE_ID))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("USER 메시지가 남아 있으면 ASSISTANT 메시지를 저장한다")
+    void saveAssistantMessageIfUserMessageExists_userMessageExists_saves() {
+        AssistantConversation conversation = conversation(CONVERSATION_ID);
+        given(conversationRepository.findByIdForUpdate(CONVERSATION_ID)).willReturn(Optional.of(conversation));
+        given(messageRepository.findById(MESSAGE_ID))
+                .willReturn(Optional.of(AssistantMessage.user(conversation, "배송 언제 와요?")));
+        given(messageRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+
+        historyService.saveAssistantMessageIfUserMessageExists(
+                CONVERSATION_ID,
+                MESSAGE_ID,
+                new GeneratedAnswer("내일 도착 예정입니다.", 10L, 20L)
+        );
+
+        verify(messageRepository).save(any());
+    }
+
+    @Test
+    @DisplayName("생성 중 USER 메시지가 삭제됐으면 ASSISTANT 메시지를 저장하지 않고 취소 예외를 던진다")
+    void saveAssistantMessageIfUserMessageExists_userMessageDeleted_throwsCancelled() {
+        given(conversationRepository.findByIdForUpdate(CONVERSATION_ID))
+                .willReturn(Optional.of(conversation(CONVERSATION_ID)));
+        given(messageRepository.findById(MESSAGE_ID)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> historyService.saveAssistantMessageIfUserMessageExists(
+                CONVERSATION_ID,
+                MESSAGE_ID,
+                new GeneratedAnswer("내일 도착 예정입니다.", 10L, 20L)
+        ))
+                .isInstanceOf(AssistantGenerationCancelledException.class);
+        verify(messageRepository, never()).save(any());
     }
 
     private AssistantConversation conversation(Long conversationId) {

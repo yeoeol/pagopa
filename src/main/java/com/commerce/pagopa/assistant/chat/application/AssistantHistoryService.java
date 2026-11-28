@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 
 import com.commerce.pagopa.assistant.chat.application.dto.response.AssistantHistoryMessageResponseDto;
 import com.commerce.pagopa.assistant.chat.application.dto.response.GeneratedAnswer;
+import com.commerce.pagopa.assistant.chat.application.exception.AssistantGenerationCancelledException;
 import com.commerce.pagopa.assistant.chat.domain.AssistantConversation;
 import com.commerce.pagopa.assistant.chat.domain.AssistantConversationRepository;
 import com.commerce.pagopa.assistant.chat.domain.AssistantMessage;
@@ -27,6 +28,7 @@ public class AssistantHistoryService {
 
     private final AssistantConversationRepository conversationRepository;
     private final AssistantMessageRepository messageRepository;
+    private final AssistantGenerationCancellation generationCancellation;
 
     @Transactional
     public AssistantHistoryMessageResponseDto saveUserMessage(
@@ -98,6 +100,25 @@ public class AssistantHistoryService {
         );
     }
 
+    @Transactional
+    public AssistantHistoryMessageResponseDto saveAssistantMessageIfUserMessageExists(
+            Long conversationId,
+            Long userMessageId,
+            GeneratedAnswer answer
+    ) {
+        // 삭제 트랜잭션과 직렬화: 락을 먼저 잡아야 생성 직후 커밋된 USER 메시지 삭제를 본다
+        conversationRepository.findByIdForUpdate(conversationId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ASSISTANT_CONVERSATION_NOT_FOUND));
+
+        if (messageRepository.findById(userMessageId).isEmpty()) {
+            throw new AssistantGenerationCancelledException(userMessageId);
+        }
+        return saveAssistantMessage(
+                conversationId,
+                answer
+        );
+    }
+
     @Transactional(readOnly = true)
     public List<AssistantHistoryMessageResponseDto> getAll(
             Long userId,
@@ -135,8 +156,9 @@ public class AssistantHistoryService {
 
     @Transactional
     public void markGenerationFailed(Long messageId) {
-        AssistantMessage message = messageRepository.findByIdOrThrow(messageId);
-        message.fail();
+        // 생성 중 USER 메시지가 삭제됐으면 실패 표시할 대상이 없다. 원래 오류 응답을 유지한다
+        messageRepository.findById(messageId)
+                .ifPresent(AssistantMessage::fail);
     }
 
     @Transactional
@@ -166,5 +188,6 @@ public class AssistantHistoryService {
         }
 
         messageRepository.delete(message);
+        generationCancellation.cancelAfterCommit(messageId);
     }
 }
