@@ -79,6 +79,11 @@ public class SellerProductService {
         return productApi.hide(productId);
     }
 
+    @Transactional
+    public ProductSummary resume(Long productId) {
+        return productApi.resume(productId);
+    }
+
     @Transactional(readOnly = true)
     public List<CategoryOption> findCategoryOptions() {
         return categoryQueryApi.findProductCategoryOptions();

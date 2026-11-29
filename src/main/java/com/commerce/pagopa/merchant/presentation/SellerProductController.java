@@ -116,6 +116,20 @@ public class SellerProductController {
     }
 
     @Operation(
+            summary = "판매자 상품 품절 해제",
+            description = "상품을 등록한 판매자가 품절(SOLD_OUT) 상품을 판매중(ACTIVE)으로 변경합니다. 재고가 1 이상이어야 하며, 요청 바디는 없습니다."
+    )
+    @PatchMapping("/{productId}/resume")
+    @PreAuthorize("@sellerProductOwnerValidator.isOwner(#productId, principal.userId)")
+    public ResponseEntity<ApiResponse<ProductSummary>> resume(@PathVariable("productId") @Positive Long productId) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(
+                        sellerProductService.resume(productId)
+                )
+        );
+    }
+
+    @Operation(
             summary = "판매자 상품 재고 추가",
             description = "특정 판매자 상품의 재고를 추가합니다."
     )

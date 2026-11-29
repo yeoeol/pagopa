@@ -17,6 +17,8 @@ public interface ProductApi {
 
     ProductSummary hide(Long productId);
 
+    ProductSummary resume(Long productId);
+
     OffsetPageResponseDto<ProductSummary> findAllByUserId(Long sellerId, int pageSize, int pageNumber);
 
     List<ProductSummary> findCandidatesByKeyword(String keyword, Collection<Long> excludedProductIds, int limit);
