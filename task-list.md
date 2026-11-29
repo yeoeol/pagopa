@@ -238,7 +238,7 @@
   - [Critic 참고, 비차단] `ErrorCode`의 PRODUCT 구간에서 기존 5개 항목 줄바꿈이 함께 정리됨(값 변경 없음). `resume`도 `hide`와 같은 OSIV lost update 경로(소유권 검사가 잠금 전에 로드 → `findByIdForUpdate`가 캐시된 인스턴스 반환)를 거치므로 재고 검사가 잠금 전 값으로 이뤄질 수 있음 → TASK-009 회귀 테스트 범위에 `resume`도 포함하길 권장
 
 ### TASK-009: OSIV 비활성화 — 숨김 처리가 잠금 전 재고 값을 덮어쓰는 버그 (lost update)
-- 상태: 🔲
+- 상태: 🔄
 - 복잡도: MEDIUM (설정은 한 줄, 영향 범위는 앱 전체)
 - 의존: 없음 (**새 브랜치**에서 작업, 예: `fix/disable-open-in-view`)
 - verify: `./gradlew test` 전체 (Docker 켠 상태) + 신규 회귀 테스트
@@ -262,7 +262,7 @@
   - [ ] SSE/스트리밍 경로: `AssistantController`, `AssistantChatService`, `SpringAiAnswerGenerator` → 응답 스트림 중 엔티티 지연 로딩이 있는지 확인
   - [ ] 이벤트 리스너(`SearchHistoryEventListener`, `ImageEventListener`, `PaymentApprovalEventListener`, `PaymentCancellationEventListener`, `RecommendationEventListener`) → 트랜잭션 경계 확인
 - 완료 기준:
-  - [ ] 회귀 테스트가 수정 전 red, 수정 후 green
+  - [x] 회귀 테스트가 수정 전 red, 수정 후 green
   - [ ] 기동 로그에 `spring.jpa.open-in-view is enabled by default` 경고가 없음
   - [ ] `./gradlew test` 전체 통과 (Docker 켠 상태, `ApplicationModulithTest` 포함)
   - [ ] 위 영향 점검 목록에서 깨지는 곳이 있으면 서비스 계층에서 fetch join이나 DTO 변환으로 고침 (범위가 커지면 보고 후 별도 태스크로 분리)
@@ -270,6 +270,7 @@
 - 메모:
   - 근거: 이미 로드된 엔티티는 잠금 쿼리를 해도 갱신되지 않음 — [Hibernate Discourse](https://discourse.hibernate.org/t/hibernate-l1-cache-pessimistic-write-lock-question/5355), [Vlad Mihalcea](https://vladmihalcea.com/hibernate-application-level-repeatable-reads/). OSIV 기본값 경고 — [Baeldung](https://www.baeldung.com/spring-open-session-in-view)
   - `OrderOwnerValidator`도 `Order` 엔티티를 미리 로드하므로, 주문 취소 경로에 같은 문제가 있을 수 있음 (미확인). OSIV를 끄면 함께 해결되는지 점검 목록에서 확인
+  - (2026-11-30 Coder) 사용자 결정: 회귀 테스트 범위에 재고 추가(`PATCH /{productId}/stock`)를 포함하고, 주문 취소(`OrderService.cancelPendingOrder`가 잠금 전 status로 `validateCancelable` 판단) 회귀 테스트는 별도 태스크로 분리. 설정 변경으로 취소 경로도 함께 고쳐질 것으로 보지만 재현 테스트는 아직 없음
   - API 응답 DTO 변경 없음 예상 → pagopa-web 수정 없음 예상
 
 ## 완료된 태스크
