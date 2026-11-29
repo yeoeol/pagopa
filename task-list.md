@@ -194,11 +194,15 @@
   - [x] `decreaseStock`: 재고가 0이 될 때 `ACTIVE`일 때만 `SOLD_OUT`. `HIDDEN`·`INACTIVE`는 유지
   - [x] `increaseStock`: 재고 수량만 변경하고 상태는 바꾸지 않음
   - [x] 단위 테스트 통과 (`ProductTest` 11/11)
+  - [x] 전체 테스트 통과 (Docker 켠 상태)
+  - [x] Critic APPROVE
 - 메모:
   - 버그 경로: `HIDDEN` → 주문으로 재고 0 → `SOLD_OUT`(숨김 정보 사라짐) → 주문 취소로 재고 복구 → `ACTIVE`(재노출)
   - `increaseStock`은 `ProductStockApiService.restoreStocks`를 거쳐 **주문 취소**와 **판매자 재고 추가**(`PATCH /api/v1/sellers/products/{productId}/stock`, `POST /seller/products/{productId}/stock`)가 함께 사용함 → 판매자가 재고를 추가해도 품절이 풀리지 않음
   - [Coder 기록 2026-11-29] red 확인: 구현 전 11개 중 6개 FAILED (버그 경로만). 구현 후 11/11 통과
   - [Coder 기록] 전체 테스트: 151개 중 49개 FAILED — Docker가 꺼져 있어 Testcontainers 기반 통합 테스트(컨텍스트 로드)가 실패함 (`Could not find a valid Docker environment`). Docker를 켜고 다시 돌려야 함. `ApplicationModulithTest` 통과. 상품 상태를 검증하는 기존 테스트는 없음 (`StockConcurrencyTest`는 재고 수량만 검증)
+  - [최종 테스트 2026-11-29] Docker를 켜고 `./gradlew test --rerun-tasks` 재실행 → 29 classes, 160 tests / 0 fail / 1 skipped. `ProductTest` 11/11, `ApplicationModulithTest` 통과
+  - [Critic 2026-11-29] APPROVE — `decreaseStock`은 `ACTIVE`일 때만 `SOLD_OUT`, `increaseStock`은 수량만 변경. `ProductTest`가 4개 상태 전부와 버그 경로(감소→복구)를 덮음. `increaseStock` 호출부는 `ProductStockApiService` 한 곳이고, 재고 복구 후 `ACTIVE` 복귀를 기대하는 코드·테스트는 없음(grep). TASK-005 메모의 "HIDDEN 상품이 SOLD_OUT으로 바뀔 수 있음" 관찰도 이 태스크로 해소됨
 
 ### TASK-008: 품절 해제 API (SOLD_OUT → ACTIVE)
 - 상태: 🔲
@@ -268,7 +272,7 @@
 | TASK-004 | 상품 숨김 — Controller PATCH 엔드포인트 + ControllerTest | 2026-11-29 | APPROVE |
 | TASK-005 | 상품 숨김 — catalog ProductApi.hide 구현 + SellerProductService 연결 | 2026-11-29 | APPROVE |
 | TASK-006 | 두 엔드포인트 401 통합 테스트 (토큰 없음 / 토큰 무효) | 2026-11-29 | APPROVE |
-| TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | 미검토 |
+| TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | APPROVE |
 
 ## 블로킹 이슈
 
