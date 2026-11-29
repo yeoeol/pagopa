@@ -155,7 +155,7 @@
   - [Coder 기록] 범위 밖 관찰(수정 X): HIDDEN 상품도 `decreaseStock`에서 재고가 0이 되면 SOLD_OUT으로 바뀔 수 있음. `SellerProductService.hide`의 한 줄 위임은 별도 단위 테스트 없음
 
 ### TASK-006: 두 엔드포인트 401 통합 테스트 (토큰 없음 / 토큰 무효)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: MEDIUM
 - 의존: TASK-003, TASK-005
 - verify: `./gradlew test --tests "com.commerce.pagopa.assistant.chat.presentation.AssistantMessageDeleteAuthIntegrationTest"` + `./gradlew test --tests "com.commerce.pagopa.merchant.presentation.SellerProductHideAuthIntegrationTest"`
@@ -164,15 +164,20 @@
   - src/test/java/com/commerce/pagopa/merchant/presentation/SellerProductHideAuthIntegrationTest.java (신규, 보안 필터 활성화)
   - 기반: src/test/java/com/commerce/pagopa/support/testcontainers/MySqlIntegrationTest.java 재사용 여부는 Coder가 확인
 - 완료 기준:
-  - [ ] Authorization 헤더 없음 → 401 + `success:false`, `AUTH_001`
-  - [ ] 잘못된 토큰 → 401 + `AUTH_003` (만료 토큰 → `AUTH_004`는 만들 수 있으면 추가)
-  - [ ] (TASK-004에서 옮겨왔다면) 판매자가 아닌 사용자 → 403
-  - [ ] Critic APPROVE
+  - [x] Authorization 헤더 없음 → 401 + `success:false`, `AUTH_001`
+  - [x] 잘못된 토큰 → 401 + `AUTH_003` (만료 토큰 → `AUTH_004`는 만들 수 있으면 추가)
+  - [x] (TASK-004에서 옮겨왔다면) 판매자가 아닌 사용자 → 403 — 해당 없음 (TASK-004에서 옮겨오지 않음, Critic 확인)
+  - [x] 단위 테스트 통과 (`AssistantMessageDeleteAuthIntegrationTest` 4/4, `SellerProductHideAuthIntegrationTest` 4/4)
+  - [x] Critic APPROVE
 - 메모:
   - 요구사항의 "로그인 실패"는 이 엔드포인트들 기준으로 인증 실패(미인증)로 해석했다. OAuth2 로그인 플로우 자체의 실패를 뜻한다면 범위를 다시 정해야 함
   - 401 처리는 기존 보안 설정이 이미 하고 있으므로 프로덕션 코드 변경은 예상하지 않는다. 테스트가 실패하면 원인을 보고만 한다
   - Testcontainers 기반이면 Docker가 필요함
   - 테스트 클래스 이름은 가안. 기존 통합 테스트 명명 패턴이 있으면 Coder가 거기에 맞춘다
+  - [Coder 기록 2026-11-29] `@SpringBootTest` + `@AutoConfigureMockMvc`(필터 활성) + `@MySqlIntegrationTest` 재사용. 서비스는 `@MockitoBean`으로 두고 `verifyNoInteractions`로 요청이 서비스까지 가지 않았음을 확인
+  - [Coder 기록] 케이스(클래스별 4개): 헤더 없음 → `AUTH_001` / 형식 오류 토큰 → `AUTH_003` / 다른 키로 서명한 토큰 → `AUTH_003` / 만료 토큰(`JwtTokenProvider`에 음수 만료 시간) → `AUTH_004`
+  - [Coder 기록] 403(판매자 아님)은 TASK-004에서 슬라이스 테스트로 검증해 옮겨오지 않았으므로 이 태스크에서는 해당 없음
+  - [Coder 기록] red 단계 없음: 401 처리는 기존 보안 설정이 하고 있어 프로덕션 코드 변경 없이 처음부터 통과. 전체 160 tests / 0 fail / 1 skipped (Docker 켠 상태)
 
 ### TASK-007: 재고 차감·복구 시 상품 상태 자동 변경 제한 (숨김 상품 재노출 버그)
 - 상태: ✅
@@ -262,6 +267,7 @@
 | TASK-003 | 메시지 삭제 — Service·Repository 구현 + ServiceTest | 2026-11-28 | APPROVE |
 | TASK-004 | 상품 숨김 — Controller PATCH 엔드포인트 + ControllerTest | 2026-11-29 | APPROVE |
 | TASK-005 | 상품 숨김 — catalog ProductApi.hide 구현 + SellerProductService 연결 | 2026-11-29 | APPROVE |
+| TASK-006 | 두 엔드포인트 401 통합 테스트 (토큰 없음 / 토큰 무효) | 2026-11-29 | APPROVE |
 | TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | 미검토 |
 
 ## 블로킹 이슈
