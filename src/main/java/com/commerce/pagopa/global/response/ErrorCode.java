@@ -49,21 +49,14 @@ public enum ErrorCode {
     ), USER_NOT_BANNED(HttpStatus.FORBIDDEN, "USER_005", "정지된 사용자가 아닙니다."),
 
     // PRODUCT
-    PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "PRODUCT_001", "존재하지 않는 상품입니다."), PRODUCT_OUT_OF_STOCK(
-            HttpStatus.CONFLICT,
-            "PRODUCT_002", "재고가 부족합니다."
-    ), PRODUCT_NOT_ON_SALE(
-            HttpStatus.BAD_REQUEST, "PRODUCT_003",
-            "판매 중인 상품이 아닙니다."
-    ), NOT_PRODUCT_OWNER(
-            HttpStatus.FORBIDDEN, "PRODUCT_004",
-            "상품 수정 권한이 없습니다."
-    ), INVALID_QUANTITY(
-            HttpStatus.BAD_REQUEST, "PRODUCT_005",
-            "quantity는 1 이상이어야 합니다."
-    ),
+    PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "PRODUCT_001", "존재하지 않는 상품입니다."),
+    PRODUCT_OUT_OF_STOCK(HttpStatus.CONFLICT, "PRODUCT_002", "재고가 부족합니다."),
+    PRODUCT_NOT_ON_SALE(HttpStatus.BAD_REQUEST, "PRODUCT_003", "판매 중인 상품이 아닙니다."),
+    NOT_PRODUCT_OWNER(HttpStatus.FORBIDDEN, "PRODUCT_004", "상품 수정 권한이 없습니다."),
+    INVALID_QUANTITY(HttpStatus.BAD_REQUEST, "PRODUCT_005", "quantity는 1 이상이어야 합니다."),
     INVALID_PRODUCT_CURSOR(HttpStatus.BAD_REQUEST, "PRODUCT_006", "유효하지 않은 상품 커서입니다."),
     PRODUCT_ALREADY_HIDDEN(HttpStatus.CONFLICT, "PRODUCT_007", "이미 숨김 처리된 상품입니다."),
+    PRODUCT_NOT_SOLD_OUT(HttpStatus.CONFLICT, "PRODUCT_008", "품절 상태인 상품이 아닙니다."),
 
     // CATEGORY
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "CATEGORY_001", "존재하지 않는 카테고리입니다."), INVALID_CATEGORY_LEVEL(

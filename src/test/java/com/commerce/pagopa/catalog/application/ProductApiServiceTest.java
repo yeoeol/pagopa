@@ -78,6 +78,44 @@ class ProductApiServiceTest {
         assertThat(product.getStatus()).isEqualTo(ProductStatus.HIDDEN);
     }
 
+    @Test
+    @DisplayName("재고가 있는 SOLD_OUT 상품을 품절 해제하면 ACTIVE로 바뀌고 반환된 ProductSummary에 반영된다")
+    void resume_soldOutWithStock_changesStatusToActive() {
+        Product product = product();
+        ReflectionTestUtils.setField(product, "status", ProductStatus.SOLD_OUT);
+        given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(product));
+
+        ProductSummary result = productApiService.resume(PRODUCT_ID);
+
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+        assertThat(result.productId()).isEqualTo(PRODUCT_ID);
+        assertThat(result.status()).isEqualTo(ProductStatus.ACTIVE.name());
+    }
+
+    @Test
+    @DisplayName("품절 해제: 존재하지 않는 상품이면 PRODUCT_NOT_FOUND 예외를 던진다")
+    void resume_productNotFound_throwsBusinessException() {
+        given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productApiService.resume(PRODUCT_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("품절 해제: SOLD_OUT이 아닌 상품이면 PRODUCT_NOT_SOLD_OUT 예외를 던진다")
+    void resume_notSoldOut_throwsBusinessException() {
+        Product product = product();
+        given(productRepository.findByIdForUpdate(PRODUCT_ID)).willReturn(Optional.of(product));
+
+        assertThatThrownBy(() -> productApiService.resume(PRODUCT_ID))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PRODUCT_NOT_SOLD_OUT);
+        assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+    }
+
     private Product product() {
         Product product = ProductFixture.aProduct(CategoryFixture.aRoot(), SELLER_ID);
         ReflectionTestUtils.setField(product, "id", PRODUCT_ID);

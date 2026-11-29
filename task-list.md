@@ -205,27 +205,37 @@
   - [Critic 2026-11-29] APPROVE — `decreaseStock`은 `ACTIVE`일 때만 `SOLD_OUT`, `increaseStock`은 수량만 변경. `ProductTest`가 4개 상태 전부와 버그 경로(감소→복구)를 덮음. `increaseStock` 호출부는 `ProductStockApiService` 한 곳이고, 재고 복구 후 `ACTIVE` 복귀를 기대하는 코드·테스트는 없음(grep). TASK-005 메모의 "HIDDEN 상품이 SOLD_OUT으로 바뀔 수 있음" 관찰도 이 태스크로 해소됨
 
 ### TASK-008: 품절 해제 API (SOLD_OUT → ACTIVE)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: MEDIUM
 - 의존: TASK-007
-- verify: (정해지면 기록) `*ControllerTest` + `ProductApiServiceTest` + `ProductTest`
+- verify: `./gradlew test --tests "com.commerce.pagopa.merchant.presentation.SellerProductControllerTest" --tests "com.commerce.pagopa.catalog.application.ProductApiServiceTest" --tests "com.commerce.pagopa.catalog.domain.ProductTest"`
 - 배경: TASK-007에서 재고 복구 시 자동으로 `ACTIVE`로 바꾸는 로직을 없앴기 때문에, 품절된 상품은 재고가 복구되어도 이 API를 부르기 전까지 `SOLD_OUT`으로 남는다
 - 구현 범위 (가안 — TASK-004/005 패턴):
   - merchant: `SellerProductController`에 엔드포인트 추가 + `SellerProductControllerTest` (**테스트 먼저**)
   - catalog: `ProductApi`에 메서드 추가 → `ProductApiService` 구현 (`findByIdForUpdateOrThrow` 락 사용) → `Product` 도메인 메서드
   - `ErrorCode`: 품절 상태가 아닐 때 / 재고가 0일 때 쓸 에러코드
 - 완료 기준 (가안):
-  - [ ] `SOLD_OUT`이고 재고가 1 이상이면 `ACTIVE`로 변경, `ProductSummary` 반환
-  - [ ] `SOLD_OUT`이 아니면 409
-  - [ ] 재고가 0이면 해제 불가 (409 또는 400)
-  - [ ] 상품을 등록한 판매자만 호출 가능 (403), 상품 없음 404, `productId` `@Positive`
-  - [ ] Critic APPROVE
+  - [x] `SOLD_OUT`이고 재고가 1 이상이면 `ACTIVE`로 변경, `ProductSummary` 반환
+  - [x] `SOLD_OUT`이 아니면 409
+  - [x] 재고가 0이면 해제 불가 (409 또는 400)
+  - [x] 상품을 등록한 판매자만 호출 가능 (403), 상품 없음 404, `productId` `@Positive`
+  - [x] 단위 테스트 통과 (`SellerProductControllerTest` 19/19, `ProductApiServiceTest` 6/6, `ProductTest` 19/19)
+  - [x] Critic APPROVE
 - 결정 필요 (구현 전 사용자 확인):
   - 엔드포인트 경로·메서드: 기존 `PATCH /api/v1/sellers/products/{productId}`는 바디 없이 HIDDEN으로 바꾸는 데 쓰고 있음 → 별도 경로(예: `PATCH /{productId}/resume`)로 할지, 상태 바디를 받는 방식으로 바꿀지 (블로킹 이슈 #1과 연결)
   - 호출 주체: 판매자만인지, 관리자도 포함인지
   - 해제 가능한 상태: `SOLD_OUT`만인지, `HIDDEN`·`INACTIVE` 해제(숨김 해제)까지 포함할지
 - 메모:
   - pagopa-web `src/pages/admin/AdminProductsPage.js:76`이 `/admin/products/{productId}/status`에 `{status}` 바디를 보내고 있지만 **백엔드에 이 엔드포인트가 없음** (2026-11-29 grep 기준). 관리자 상태 변경 API로 이 태스크와 합칠지 정해야 함
+  - [Coder 기록 2026-11-29] 결정 사항 — 사용자가 "실무에서 주로 쓰는 방식으로" 진행하라고 위임함. 업계에서 주로 쓰는 방식인지는 출처로 확인하지 못해서 프로젝트 일관성을 기준으로 정함:
+    - 엔드포인트: `PATCH /api/v1/sellers/products/{productId}/resume` (바디 없음, `@Positive`). 기존 hide API 시그니처는 그대로 둠. 참고로 Google AIP-216과 Stripe(`POST /v1/subscriptions/{id}/resume`)는 상태 전이에 POST를 씀. 이 프로젝트는 상태 변경에 PATCH를 쓰기로 했으므로(hide, 사용자 피드백) PATCH로 함
+    - 호출 주체: 판매자만 (`@PreAuthorize` 소유자 검증). 관리자 `/admin/products/{productId}/status`는 범위에서 뺌 (별도 태스크 필요)
+    - 해제 가능한 상태: `SOLD_OUT`만. 상태를 먼저 검사 → 아니면 409 `PRODUCT_NOT_SOLD_OUT`(신규, `PRODUCT_008`). 재고가 0이면 409 `PRODUCT_OUT_OF_STOCK`(기존 `PRODUCT_002` 재사용)
+  - [Coder 기록] red 확인: (1) Controller 테스트 추가 직후 컴파일 실패 (2) 시그니처 추가 후, 매핑 추가 전 신규 10개 전부 FAILED, 기존 9개 통과 → 매핑 추가 후 19/19 (3) `ProductApiServiceTest`·`ProductTest` 신규 11개 전부 FAILED(`UnsupportedOperationException`), 기존 14개 통과 → 구현 후 통과
+  - [Coder 기록] 전체 테스트: 29 classes, 181 tests / 0 fail / 1 skipped. `ApplicationModulithTest` 통과, `spotlessCheck` 통과
+  - [Coder 기록] pagopa-web은 판매자 상품 hide API도 호출하지 않음 (`src/api/sellerApi.js` grep) → 수정할 곳 없음
+  - [Critic 2026-11-29] APPROVE — `Product.resumeSale`은 상태(SOLD_OUT) → 재고(>0) 순서로 검사하고, 위반하면 각각 409 `PRODUCT_NOT_SOLD_OUT`(신규 `PRODUCT_008`, grep 결과 중복 없음) / 409 `PRODUCT_OUT_OF_STOCK`을 던짐. Controller는 `SellerProductService`만 호출하고, merchant는 `catalog.api.ProductApi`만 참조하며, 응답은 `ProductSummary` record. 재실행 결과 `SellerProductControllerTest` 19/19, `ProductApiServiceTest` 6/6, `ProductTest` 19/19, `ApplicationModulithTest` 통과
+  - [Critic 참고, 비차단] `ErrorCode`의 PRODUCT 구간에서 기존 5개 항목 줄바꿈이 함께 정리됨(값 변경 없음). `resume`도 `hide`와 같은 OSIV lost update 경로(소유권 검사가 잠금 전에 로드 → `findByIdForUpdate`가 캐시된 인스턴스 반환)를 거치므로 재고 검사가 잠금 전 값으로 이뤄질 수 있음 → TASK-009 회귀 테스트 범위에 `resume`도 포함하길 권장
 
 ### TASK-009: OSIV 비활성화 — 숨김 처리가 잠금 전 재고 값을 덮어쓰는 버그 (lost update)
 - 상태: 🔲
@@ -273,6 +283,7 @@
 | TASK-005 | 상품 숨김 — catalog ProductApi.hide 구현 + SellerProductService 연결 | 2026-11-29 | APPROVE |
 | TASK-006 | 두 엔드포인트 401 통합 테스트 (토큰 없음 / 토큰 무효) | 2026-11-29 | APPROVE |
 | TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | APPROVE |
+| TASK-008 | 품절 해제 API (SOLD_OUT → ACTIVE) | 2026-11-29 | APPROVE |
 
 ## 블로킹 이슈
 

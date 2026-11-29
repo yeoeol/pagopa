@@ -100,6 +100,15 @@ public class ProductApiService implements ProductApi {
     }
 
     @Override
+    @Transactional
+    public ProductSummary resume(Long productId) {
+        // hide와 같이 재고 차감·복구 락으로 직렬화해 재고 확인 후 상태 변경 사이의 경합을 막는다
+        Product product = productRepository.findByIdForUpdateOrThrow(productId);
+        product.resumeSale();
+        return toSummary(product);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public OffsetPageResponseDto<ProductSummary> findAllByUserId(
             Long sellerId,

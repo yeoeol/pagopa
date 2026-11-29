@@ -162,6 +162,23 @@ public class Product extends BaseTimeEntity {
         this.status = ProductStatus.HIDDEN;
     }
 
+    // 품절 해제는 SOLD_OUT → ACTIVE만 허용한다. 상태를 먼저 확인하고, 재고가 0이면 해제하지 않는다.
+    public void resumeSale() {
+        if (this.status != ProductStatus.SOLD_OUT) {
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_NOT_SOLD_OUT,
+                    "productId=%d, 현재 상태=%s".formatted(this.id, this.status)
+            );
+        }
+        if (this.stockQuantity <= 0) {
+            throw new BusinessException(
+                    ErrorCode.PRODUCT_OUT_OF_STOCK,
+                    "productId=%d, 현재 재고=%d".formatted(this.id, this.stockQuantity)
+            );
+        }
+        this.status = ProductStatus.ACTIVE;
+    }
+
     private void validateEnoughStock(int quantity) {
         if (this.stockQuantity < quantity) {
             throw new BusinessException(
