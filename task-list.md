@@ -155,7 +155,7 @@
   - [Coder 기록] 범위 밖 관찰(수정 X): HIDDEN 상품도 `decreaseStock`에서 재고가 0이 되면 SOLD_OUT으로 바뀔 수 있음. `SellerProductService.hide`의 한 줄 위임은 별도 단위 테스트 없음
 
 ### TASK-006: 두 엔드포인트 401 통합 테스트 (토큰 없음 / 토큰 무효)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: MEDIUM
 - 의존: TASK-003, TASK-005
 - verify: `./gradlew test --tests "com.commerce.pagopa.assistant.chat.presentation.AssistantMessageDeleteAuthIntegrationTest"` + `./gradlew test --tests "com.commerce.pagopa.merchant.presentation.SellerProductHideAuthIntegrationTest"`
@@ -164,15 +164,20 @@
   - src/test/java/com/commerce/pagopa/merchant/presentation/SellerProductHideAuthIntegrationTest.java (신규, 보안 필터 활성화)
   - 기반: src/test/java/com/commerce/pagopa/support/testcontainers/MySqlIntegrationTest.java 재사용 여부는 Coder가 확인
 - 완료 기준:
-  - [ ] Authorization 헤더 없음 → 401 + `success:false`, `AUTH_001`
-  - [ ] 잘못된 토큰 → 401 + `AUTH_003` (만료 토큰 → `AUTH_004`는 만들 수 있으면 추가)
-  - [ ] (TASK-004에서 옮겨왔다면) 판매자가 아닌 사용자 → 403
-  - [ ] Critic APPROVE
+  - [x] Authorization 헤더 없음 → 401 + `success:false`, `AUTH_001`
+  - [x] 잘못된 토큰 → 401 + `AUTH_003` (만료 토큰 → `AUTH_004`는 만들 수 있으면 추가)
+  - [x] (TASK-004에서 옮겨왔다면) 판매자가 아닌 사용자 → 403 — 해당 없음 (TASK-004에서 옮겨오지 않음, Critic 확인)
+  - [x] 단위 테스트 통과 (`AssistantMessageDeleteAuthIntegrationTest` 4/4, `SellerProductHideAuthIntegrationTest` 4/4)
+  - [x] Critic APPROVE
 - 메모:
   - 요구사항의 "로그인 실패"는 이 엔드포인트들 기준으로 인증 실패(미인증)로 해석했다. OAuth2 로그인 플로우 자체의 실패를 뜻한다면 범위를 다시 정해야 함
   - 401 처리는 기존 보안 설정이 이미 하고 있으므로 프로덕션 코드 변경은 예상하지 않는다. 테스트가 실패하면 원인을 보고만 한다
   - Testcontainers 기반이면 Docker가 필요함
   - 테스트 클래스 이름은 가안. 기존 통합 테스트 명명 패턴이 있으면 Coder가 거기에 맞춘다
+  - [Coder 기록 2026-11-29] `@SpringBootTest` + `@AutoConfigureMockMvc`(필터 활성) + `@MySqlIntegrationTest` 재사용. 서비스는 `@MockitoBean`으로 두고 `verifyNoInteractions`로 요청이 서비스까지 가지 않았음을 확인
+  - [Coder 기록] 케이스(클래스별 4개): 헤더 없음 → `AUTH_001` / 형식 오류 토큰 → `AUTH_003` / 다른 키로 서명한 토큰 → `AUTH_003` / 만료 토큰(`JwtTokenProvider`에 음수 만료 시간) → `AUTH_004`
+  - [Coder 기록] 403(판매자 아님)은 TASK-004에서 슬라이스 테스트로 검증해 옮겨오지 않았으므로 이 태스크에서는 해당 없음
+  - [Coder 기록] red 단계 없음: 401 처리는 기존 보안 설정이 하고 있어 프로덕션 코드 변경 없이 처음부터 통과. 전체 160 tests / 0 fail / 1 skipped (Docker 켠 상태)
 
 ### TASK-007: 재고 차감·복구 시 상품 상태 자동 변경 제한 (숨김 상품 재노출 버그)
 - 상태: ✅
@@ -189,11 +194,15 @@
   - [x] `decreaseStock`: 재고가 0이 될 때 `ACTIVE`일 때만 `SOLD_OUT`. `HIDDEN`·`INACTIVE`는 유지
   - [x] `increaseStock`: 재고 수량만 변경하고 상태는 바꾸지 않음
   - [x] 단위 테스트 통과 (`ProductTest` 11/11)
+  - [x] 전체 테스트 통과 (Docker 켠 상태)
+  - [x] Critic APPROVE
 - 메모:
   - 버그 경로: `HIDDEN` → 주문으로 재고 0 → `SOLD_OUT`(숨김 정보 사라짐) → 주문 취소로 재고 복구 → `ACTIVE`(재노출)
   - `increaseStock`은 `ProductStockApiService.restoreStocks`를 거쳐 **주문 취소**와 **판매자 재고 추가**(`PATCH /api/v1/sellers/products/{productId}/stock`, `POST /seller/products/{productId}/stock`)가 함께 사용함 → 판매자가 재고를 추가해도 품절이 풀리지 않음
   - [Coder 기록 2026-11-29] red 확인: 구현 전 11개 중 6개 FAILED (버그 경로만). 구현 후 11/11 통과
   - [Coder 기록] 전체 테스트: 151개 중 49개 FAILED — Docker가 꺼져 있어 Testcontainers 기반 통합 테스트(컨텍스트 로드)가 실패함 (`Could not find a valid Docker environment`). Docker를 켜고 다시 돌려야 함. `ApplicationModulithTest` 통과. 상품 상태를 검증하는 기존 테스트는 없음 (`StockConcurrencyTest`는 재고 수량만 검증)
+  - [최종 테스트 2026-11-29] Docker를 켜고 `./gradlew test --rerun-tasks` 재실행 → 29 classes, 160 tests / 0 fail / 1 skipped. `ProductTest` 11/11, `ApplicationModulithTest` 통과
+  - [Critic 2026-11-29] APPROVE — `decreaseStock`은 `ACTIVE`일 때만 `SOLD_OUT`, `increaseStock`은 수량만 변경. `ProductTest`가 4개 상태 전부와 버그 경로(감소→복구)를 덮음. `increaseStock` 호출부는 `ProductStockApiService` 한 곳이고, 재고 복구 후 `ACTIVE` 복귀를 기대하는 코드·테스트는 없음(grep). TASK-005 메모의 "HIDDEN 상품이 SOLD_OUT으로 바뀔 수 있음" 관찰도 이 태스크로 해소됨
 
 ### TASK-008: 품절 해제 API (SOLD_OUT → ACTIVE)
 - 상태: 🔲
@@ -262,7 +271,8 @@
 | TASK-003 | 메시지 삭제 — Service·Repository 구현 + ServiceTest | 2026-11-28 | APPROVE |
 | TASK-004 | 상품 숨김 — Controller PATCH 엔드포인트 + ControllerTest | 2026-11-29 | APPROVE |
 | TASK-005 | 상품 숨김 — catalog ProductApi.hide 구현 + SellerProductService 연결 | 2026-11-29 | APPROVE |
-| TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | 미검토 |
+| TASK-006 | 두 엔드포인트 401 통합 테스트 (토큰 없음 / 토큰 무효) | 2026-11-29 | APPROVE |
+| TASK-007 | 재고 차감·복구 시 상품 상태 자동 변경 제한 | 2026-11-29 | APPROVE |
 
 ## 블로킹 이슈
 
