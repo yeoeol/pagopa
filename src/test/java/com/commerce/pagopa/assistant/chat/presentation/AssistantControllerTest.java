@@ -27,7 +27,7 @@ import com.commerce.pagopa.global.exception.BusinessException;
 import com.commerce.pagopa.global.response.ErrorCode;
 import com.commerce.pagopa.identity.domain.RoleCode;
 import com.commerce.pagopa.identity.infrastructure.security.CustomUserDetails;
-import com.commerce.pagopa.support.ControllerSliceTest;
+import com.commerce.pagopa.support.ControllerWithoutFilterSliceTest;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ControllerSliceTest(AssistantController.class)
+@ControllerWithoutFilterSliceTest(AssistantController.class)
 class AssistantControllerTest {
 
     private static final Long USER_ID = 1L;
@@ -58,7 +58,7 @@ class AssistantControllerTest {
     @MockitoBean
     private AssistantChatService assistantChatService;
 
-    // ControllerSliceTest는 addFilters=false라 보안 필터가 SecurityContext를 채우지 않으므로 직접 설정한다.
+    // ControllerWithoutFilterSliceTest는 addFilters=false라 보안 필터가 SecurityContext를 채우지 않으므로 직접 설정한다.
     @BeforeEach
     void setUpAuthentication() {
         CustomUserDetails principal = new CustomUserDetails(

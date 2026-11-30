@@ -4,8 +4,6 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -16,17 +14,15 @@ import org.junit.jupiter.api.Test;
 import com.commerce.pagopa.global.response.ErrorCode;
 import com.commerce.pagopa.identity.infrastructure.jwt.JwtTokenProvider;
 import com.commerce.pagopa.merchant.application.SellerProductService;
-import com.commerce.pagopa.support.testcontainers.MySqlIntegrationTest;
+import com.commerce.pagopa.support.ControllerIntegrationTest;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// ControllerSliceTest(addFilters = false)로는 검증할 수 없는 401을 실제 보안 필터 체인으로 검증한다.
-@SpringBootTest
-@AutoConfigureMockMvc
-@MySqlIntegrationTest
+// ControllerWithoutFilterSliceTest(addFilters = false)로는 검증할 수 없는 401을 실제 보안 필터 체인으로 검증한다.
+@ControllerIntegrationTest
 class SellerProductHideAuthIntegrationTest {
 
     private static final String HIDE_URL = "/api/v1/sellers/products/{productId}";

@@ -25,7 +25,7 @@ import com.commerce.pagopa.identity.domain.RoleCode;
 import com.commerce.pagopa.identity.infrastructure.security.CustomUserDetails;
 import com.commerce.pagopa.merchant.application.SellerProductService;
 import com.commerce.pagopa.merchant.presentation.security.SellerProductOwnerValidator;
-import com.commerce.pagopa.support.ControllerSliceTest;
+import com.commerce.pagopa.support.ControllerWithoutFilterSliceTest;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -34,7 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ControllerSliceTest(SellerProductController.class)
+@ControllerWithoutFilterSliceTest(SellerProductController.class)
 @Import(SellerProductControllerTest.MethodSecurityConfig.class)
 class SellerProductControllerTest {
 
@@ -59,7 +59,7 @@ class SellerProductControllerTest {
     @MockitoBean(name = "sellerProductOwnerValidator")
     private SellerProductOwnerValidator sellerProductOwnerValidator;
 
-    // ControllerSliceTest는 addFilters=false라 보안 필터가 SecurityContext를 채우지 않으므로 직접 설정한다.
+    // ControllerWithoutFilterSliceTest는 addFilters=false라 보안 필터가 SecurityContext를 채우지 않으므로 직접 설정한다.
     @BeforeEach
     void setUpAuthentication() {
         CustomUserDetails principal = new CustomUserDetails(
