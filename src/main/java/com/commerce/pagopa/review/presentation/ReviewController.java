@@ -30,6 +30,7 @@ import com.commerce.pagopa.global.response.OffsetPageResponseDto;
 import com.commerce.pagopa.review.application.ReviewService;
 import com.commerce.pagopa.review.application.dto.request.ReviewCreateRequestDto;
 import com.commerce.pagopa.review.application.dto.request.ReviewUpdateRequestDto;
+import com.commerce.pagopa.review.application.dto.response.MyReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ProductReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ReviewResponseDto;
 
@@ -109,6 +110,29 @@ public class ReviewController {
                 ApiResponse.ok(
                         reviewService.findAllByProduct(
                                 productId,
+                                pageable
+                        )
+                )
+        );
+    }
+
+    @Operation(
+            summary = "내 리뷰 목록 조회",
+            description = "로그인한 사용자가 작성한 리뷰 목록을 조회합니다."
+    )
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<OffsetPageResponseDto<MyReviewResponseDto>>> getAllByUser(
+            @AuthenticationPrincipal(expression = "userId") Long userId,
+            @ParameterObject
+            @PageableDefault(
+                    size = 20,
+                    page = 0
+            ) Pageable pageable
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(
+                        reviewService.findAllByUser(
+                                userId,
                                 pageable
                         )
                 )

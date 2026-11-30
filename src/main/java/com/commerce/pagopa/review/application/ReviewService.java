@@ -24,6 +24,7 @@ import com.commerce.pagopa.ordering.api.OrderItemApi;
 import com.commerce.pagopa.ordering.api.OrderItemSummary;
 import com.commerce.pagopa.review.application.dto.request.ReviewCreateRequestDto;
 import com.commerce.pagopa.review.application.dto.request.ReviewUpdateRequestDto;
+import com.commerce.pagopa.review.application.dto.response.MyReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ProductReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ReviewResponseDto;
 import com.commerce.pagopa.review.domain.Review;
@@ -135,5 +136,13 @@ public class ReviewService {
                         authors.get(review.getUserId())
                 ))
         );
+    }
+
+    @Transactional(readOnly = true)
+    public OffsetPageResponseDto<MyReviewResponseDto> findAllByUser(
+            Long userId,
+            Pageable pageable
+    ) {
+        throw new UnsupportedOperationException();
     }
 }

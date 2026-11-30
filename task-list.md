@@ -78,7 +78,7 @@
   - [Coder] `ControllerIntegrationTest`에는 `@Documented`/`@Inherited`를 붙이지 않음 (ControllerWithoutFilterSliceTest와 동일)
 
 ### TASK-010: 내 리뷰 목록 — Controller `GET /me` + ControllerTest (테스트 먼저)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: LOW
 - 의존: TASK-014
 - verify: `./gradlew test --tests "com.commerce.pagopa.review.presentation.ReviewControllerTest"`
@@ -89,19 +89,22 @@
   - src/main/java/com/commerce/pagopa/review/application/ReviewService.java (`OffsetPageResponseDto<MyReviewResponseDto> findAllByUser(Long userId, Pageable pageable)` 같은 메서드 **시그니처만**, 본문 `throw new UnsupportedOperationException()` — 구현은 TASK-011. 메서드명은 Coder 판단)
 - 경계: 이 태스크는 Controller·응답 DTO·Service 시그니처까지만. Repository(`ReviewRepository`/`ReviewJpaRepository`)는 건드리지 않는다
 - 완료 기준:
-  - [ ] 엔드포인트를 추가하기 전에 테스트가 실패(red)하는 것을 확인하고 메모에 기록
-  - [ ] 정상: 200 + `success:true`, `data.content[]`에 `reviewId·productId·rating·content·images·createdAt`, 페이지 필드(`page·size·totalElements·totalPages·hasNext`) 검증
-  - [ ] 빈 목록: Service mock이 빈 페이지를 반환하면 200 + `data.content` 빈 배열, `totalElements = 0`
-  - [ ] SecurityContext의 principal userId가 Service에 그대로 전달되는지 `verify`로 확인
-  - [ ] 페이지 파라미터 생략 시 Service에 size 20 / page 0 Pageable이 전달되는지 확인
+  - [x] 엔드포인트를 추가하기 전에 테스트가 실패(red)하는 것을 확인하고 메모에 기록
+  - [x] 정상: 200 + `success:true`, `data.content[]`에 `reviewId·productId·rating·content·images·createdAt`, 페이지 필드(`page·size·totalElements·totalPages·hasNext`) 검증
+  - [x] 빈 목록: Service mock이 빈 페이지를 반환하면 200 + `data.content` 빈 배열, `totalElements = 0`
+  - [x] SecurityContext의 principal userId가 Service에 그대로 전달되는지 `verify`로 확인
+  - [x] 페이지 파라미터 생략 시 Service에 size 20 / page 0 Pageable이 전달되는지 확인
   - 미인증 401: TASK-015에서 검증 (슬라이스 테스트는 필터가 꺼져 있어 검증 불가. 이 태스크 완료 조건 아님)
-  - [ ] 문자열 입력 없음 → ""·"  " 케이스 해당 없음
-  - [ ] `./gradlew compileTestJava` 통과
-  - [ ] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
-  - [ ] Critic APPROVE
+  - [x] 문자열 입력 없음 → ""·"  " 케이스 해당 없음
+  - [x] `./gradlew compileTestJava` 통과
+  - [x] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
+  - [x] Critic APPROVE
 - 메모:
   - `/me`는 리터럴 경로라 기존 `/{reviewId}`(PATCH/DELETE)와 메서드도 달라 매핑 충돌 없음
   - `createdAt`(LocalDateTime) JSON 직렬화 형식은 기존 Jackson 설정을 따른다. 테스트에서는 형식을 새로 정하지 말고 존재·값만 확인
+  - [Coder] red 확인: 엔드포인트 추가 전 `ReviewControllerTest` 3 tests / 3 failed (AssertionError, `/me` 미매핑). 구현 후 3 pass
+  - [Coder] 메서드명: Controller `getAllByUser`, Service `findAllByUser(Long userId, Pageable)` (본문 `UnsupportedOperationException`, TASK-011에서 구현). `MyReviewResponseDto`에 `from(Review)`는 미작성 (TASK-011)
+  - [Coder] 테스트는 `@MockitoBean(name = "reviewOwnerValidator")`를 추가로 등록 (컨트롤러의 `@PreAuthorize` 참조 빈)
 
 ### TASK-011: 내 리뷰 목록 — Service·Repository 구현 + 테스트 (테스트 먼저)
 - 상태: 🔲
@@ -228,6 +231,7 @@
 | TASK-008 | 품절 해제 API (SOLD_OUT → ACTIVE) | 2026-11-29 | APPROVE | [sprint-01](docs/tasks/sprint-01-delete-hide.md) |
 | TASK-009 | OSIV 비활성화 — 숨김 처리가 잠금 전 재고 값을 덮어쓰는 버그 (lost update) | 2026-11-30 | APPROVE | [sprint-01](docs/tasks/sprint-01-delete-hide.md) |
 | TASK-014 | 테스트 지원 어노테이션 정리 — ControllerSliceTest → ControllerWithoutFilterSliceTest 이름 변경 + ControllerIntegrationTest 신설·적용 | 2026-11-30 | APPROVE | - |
+| TASK-010 | 내 리뷰 목록 — Controller `GET /me` + ControllerTest | 2026-11-30 | APPROVE | - |
 
 ## 블로킹 이슈
 
