@@ -168,7 +168,7 @@
   - [Coder] 메서드명: Service `getSummary(Long productId)`, Controller `getSummary`
 
 ### TASK-013: 평점 요약 — 집계 쿼리·Service 구현 + 테스트 (테스트 먼저)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: MEDIUM
 - 의존: TASK-012
 - verify: `./gradlew test --tests "com.commerce.pagopa.review.infrastructure.persistence.ReviewRepositoryTest"` + `./gradlew test --tests "com.commerce.pagopa.review.application.ReviewServiceTest"`
@@ -181,22 +181,23 @@
   - src/main/java/com/commerce/pagopa/review/application/ReviewService.java (TASK-012 시그니처 본문 구현, `@Transactional(readOnly = true)`: `productApi.existsById` false → `PRODUCT_NOT_FOUND`, 1~5 키 0 채움, 개수·평균 계산)
   - src/main/java/com/commerce/pagopa/review/application/dto/response/ReviewSummaryResponseDto.java (정적 팩토리가 필요하면 추가)
 - 완료 기준:
-  - [ ] 집계가 DB 쿼리로 수행됨 — `findAll`/`findAllWithDetailsByProductId` 등으로 엔티티를 전부 로딩해 메모리에서 세지 않음 (Critic이 코드로 확인)
-  - [ ] 집계 결과: 점수 분포가 섞인 리뷰를 저장 → 점수별 개수·총 개수·평균이 정확함. 다른 상품의 리뷰는 포함되지 않음
-  - [ ] 빠진 점수 0 채움: 예) 5점·3점만 있는 상품 → `ratingCounts`에 1~5 키 모두 있고 1·2·4점은 0
-  - [ ] 0건 상품 → `reviewCount = 0`, `averageRating = 0.0`, 분포 전부 0 (예외 아님, 0으로 나누기 없음)
-  - [ ] 상품 없음 → `BusinessException(PRODUCT_NOT_FOUND)`, 집계 쿼리 호출 안 함
-  - [ ] 평균 반올림 경계값 (HALF_UP, 소수 첫째 자리): **4.25 → 4.3**, **4.24 → 4.2** 테스트 존재·통과
-  - [ ] 소수 첫째 자리 검증은 **Service 결과 검증**으로 한다: `ReviewServiceTest`에서 Service가 반환한 `ReviewSummaryResponseDto.averageRating()`을 `isEqualTo(4.3)` / `isEqualTo(4.2)` / 정수 평균 케이스(예: 4,4 → `isEqualTo(4.0)`)로 **정확 일치** 비교 (`isCloseTo`·오차 허용 비교 금지 — 4.2999…나 4.25가 그대로 나오면 실패해야 함)
-  - [ ] 응답 필드 타입은 `double` 유지 (`ReviewSummaryResponseDto` 시그니처 변경 없음, BigDecimal·String으로 바꾸지 않음)
-  - [ ] 평균 값 타입 처리(DB AVG 결과 타입, Double/BigDecimal 변환, 또는 분포로부터 계산)는 구현 세부 — Coder가 선택하고 메모에 기록
-  - [ ] TASK-010~012 테스트 계속 통과
-  - [ ] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
-  - [ ] Critic APPROVE
+  - [x] 집계가 DB 쿼리로 수행됨 — `findAll`/`findAllWithDetailsByProductId` 등으로 엔티티를 전부 로딩해 메모리에서 세지 않음 (Critic이 코드로 확인)
+  - [x] 집계 결과: 점수 분포가 섞인 리뷰를 저장 → 점수별 개수·총 개수·평균이 정확함. 다른 상품의 리뷰는 포함되지 않음
+  - [x] 빠진 점수 0 채움: 예) 5점·3점만 있는 상품 → `ratingCounts`에 1~5 키 모두 있고 1·2·4점은 0
+  - [x] 0건 상품 → `reviewCount = 0`, `averageRating = 0.0`, 분포 전부 0 (예외 아님, 0으로 나누기 없음)
+  - [x] 상품 없음 → `BusinessException(PRODUCT_NOT_FOUND)`, 집계 쿼리 호출 안 함
+  - [x] 평균 반올림 경계값 (HALF_UP, 소수 첫째 자리): **4.25 → 4.3**, **4.24 → 4.2** 테스트 존재·통과
+  - [x] 소수 첫째 자리 검증은 **Service 결과 검증**으로 한다: `ReviewServiceTest`에서 Service가 반환한 `ReviewSummaryResponseDto.averageRating()`을 `isEqualTo(4.3)` / `isEqualTo(4.2)` / 정수 평균 케이스(예: 4,4 → `isEqualTo(4.0)`)로 **정확 일치** 비교 (`isCloseTo`·오차 허용 비교 금지 — 4.2999…나 4.25가 그대로 나오면 실패해야 함)
+  - [x] 응답 필드 타입은 `double` 유지 (`ReviewSummaryResponseDto` 시그니처 변경 없음, BigDecimal·String으로 바꾸지 않음)
+  - [x] 평균 값 타입 처리(DB AVG 결과 타입, Double/BigDecimal 변환, 또는 분포로부터 계산)는 구현 세부 — Coder가 선택하고 메모에 기록
+  - [x] TASK-010~012 테스트 계속 통과
+  - [x] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
+  - [x] Critic APPROVE
 - 메모:
   - 경계값 산술 참고: 4.25는 리뷰 4건(예: 5,5,4,3 → 17/4)으로 만들 수 있지만, 4.24는 평균이 정확히 4.24가 되려면 최소 25건(합 106)이 필요하다. 경계값 테스트를 Repository 통합 테스트로 할지, 집계 결과를 mock한 ServiceTest로 할지는 Coder 판단 (두 경계 모두 어딘가에서 검증되어야 함)
   - `ratingCounts`의 Map 구현체·키 순서는 요구사항에 없음. 1~5 키 존재만 보장하면 됨
   - JSON 직렬화 형태(double `4.3` → JSON `4.3`)는 TASK-012 ControllerTest에서 확인한다. 이 태스크는 Service가 소수 첫째 자리로 반올림된 double을 만드는지만 책임진다
+  - [Coder] 구현: `GROUP BY r.rating` 1회 쿼리(`RatingCount(rating, count)` projection, review/domain) → `ReviewSummaryResponseDto.of`에서 1~5 0 채움, 정수 합/개수를 `BigDecimal.divide(scale 1, HALF_UP)`로 평균 계산(DB AVG·double 나눗셈 미사용 → 4.15 같은 이진 오차 회피). 경계값(4.25/4.24/정수/4.15)은 ServiceTest에서 분포 mock으로 검증. red 확인: ServiceTest 7건 UnsupportedOperationException, RepositoryTest는 컴파일 red(RatingCount·메서드 없음)
 
 ### TASK-015: 리뷰 조회 API 미인증 401 통합 테스트 (토큰 없음 / 토큰 무효)
 - 상태: 🔲
@@ -243,6 +244,7 @@
 | TASK-010 | 내 리뷰 목록 — Controller `GET /me` + ControllerTest | 2026-11-30 | APPROVE | - |
 | TASK-011 | 내 리뷰 목록 — Service·Repository 구현 + 테스트 | 2026-12-01 | APPROVE | - |
 | TASK-012 | 평점 요약 — Controller `GET /products/{productId}/summary` + ControllerTest | 2026-12-01 | APPROVE | - |
+| TASK-013 | 평점 요약 — 집계 쿼리·Service 구현 + 테스트 | 2026-12-01 | APPROVE | - |
 
 ## 블로킹 이슈
 

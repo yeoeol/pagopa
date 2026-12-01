@@ -155,6 +155,13 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public ReviewSummaryResponseDto getSummary(Long productId) {
-        throw new UnsupportedOperationException();
+        if (!productApi.existsById(productId)) {
+            throw new BusinessException(PRODUCT_NOT_FOUND);
+        }
+
+        return ReviewSummaryResponseDto.of(
+                productId,
+                reviewRepository.countRatingsByProductId(productId)
+        );
     }
 }

@@ -1,6 +1,7 @@
 package com.commerce.pagopa.review.infrastructure.persistence;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -25,6 +26,7 @@ import com.commerce.pagopa.merchant.domain.SellerRepository;
 import com.commerce.pagopa.ordering.domain.order.Order;
 import com.commerce.pagopa.ordering.domain.order.OrderItem;
 import com.commerce.pagopa.ordering.domain.order.OrderRepository;
+import com.commerce.pagopa.review.domain.RatingCount;
 import com.commerce.pagopa.review.domain.Review;
 import com.commerce.pagopa.review.domain.ReviewImage;
 import com.commerce.pagopa.review.domain.ReviewRepository;
@@ -243,6 +245,98 @@ class ReviewRepositoryTest {
         assertThat(first.getContent()
                 .get(1)
                 .getImages()).hasSize(2);
+    }
+
+    @Test
+    void countRatingsByProductId_groupsByRatingAndExcludesOtherProducts() {
+        // given: 이 상품 5점 2건, 3점 1건 + 다른 상품 1점 1건
+        persistReviewWithRating(
+                userA,
+                product,
+                5
+        );
+        persistReviewWithRating(
+                userA,
+                product,
+                5
+        );
+        persistReviewWithRating(
+                userA,
+                product,
+                3
+        );
+        Product other = productRepository.save(
+                ProductFixture.aProduct(
+                        product.getCategory(),
+                        product.getSellerId()
+                )
+        );
+        persistReviewWithRating(
+                userB,
+                other,
+                1
+        );
+        flushAndClear();
+
+        // when
+        List<RatingCount> result = reviewRepository.countRatingsByProductId(product.getId());
+
+        // then: 없는 점수(1·2·4)는 행이 없음
+        assertThat(result).containsExactlyInAnyOrder(
+                new RatingCount(
+                        5,
+                        2L
+                ),
+                new RatingCount(
+                        3,
+                        1L
+                )
+        );
+    }
+
+    @Test
+    void countRatingsByProductId_returnsEmptyWhenNoReviews() {
+        // given: 다른 상품 리뷰만 존재
+        Product other = productRepository.save(
+                ProductFixture.aProduct(
+                        product.getCategory(),
+                        product.getSellerId()
+                )
+        );
+        persistReviewWithRating(
+                userB,
+                other,
+                4
+        );
+        flushAndClear();
+
+        // when
+        List<RatingCount> result = reviewRepository.countRatingsByProductId(product.getId());
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    private Review persistReviewWithRating(User author, Product target, int rating) {
+        Order order = orderRepository.save(OrderFixture.anOrder(author.getId()));
+        OrderItem orderItem = OrderItemFixture.anOrderItem(
+                "test-product",
+                1000,
+                target.getId(),
+                order
+        );
+        order.addOrderItem(orderItem);
+        em.flush();
+
+        return reviewRepository.save(
+                ReviewFixture.aReview(
+                        "내용",
+                        rating,
+                        target.getId(),
+                        orderItem.getId(),
+                        author.getId()
+                )
+        );
     }
 
     private Review persistReview(User author, int imageCount) {
