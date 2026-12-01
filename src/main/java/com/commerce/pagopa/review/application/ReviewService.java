@@ -143,6 +143,12 @@ public class ReviewService {
             Long userId,
             Pageable pageable
     ) {
-        throw new UnsupportedOperationException();
+        return OffsetPageResponseDto.from(
+                reviewRepository.findAllWithDetailsByUserId(
+                        userId,
+                        pageable
+                )
+                        .map(MyReviewResponseDto::from)
+        );
     }
 }

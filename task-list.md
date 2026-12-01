@@ -107,7 +107,7 @@
   - [Coder] 테스트는 `@MockitoBean(name = "reviewOwnerValidator")`를 추가로 등록 (컨트롤러의 `@PreAuthorize` 참조 빈)
 
 ### TASK-011: 내 리뷰 목록 — Service·Repository 구현 + 테스트 (테스트 먼저)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: MEDIUM
 - 의존: TASK-010
 - verify: `./gradlew test --tests "com.commerce.pagopa.review.infrastructure.persistence.ReviewRepositoryTest"` + `./gradlew test --tests "com.commerce.pagopa.review.application.ReviewServiceTest"`
@@ -119,19 +119,25 @@
   - src/main/java/com/commerce/pagopa/review/application/ReviewService.java (TASK-010 시그니처 본문 구현, `@Transactional(readOnly = true)`)
   - src/main/java/com/commerce/pagopa/review/application/dto/response/MyReviewResponseDto.java (`from(Review)`가 TASK-010에서 없었다면 추가)
 - 완료 기준:
-  - [ ] 다른 사용자 리뷰 제외: 사용자 A·B 리뷰를 섞어 저장 → A 조회 결과에 B 리뷰 없음, `totalElements`가 A 건수와 같음
-  - [ ] 정렬: createdAt desc, (createdAt이 같으면) id desc 순서 검증
-  - [ ] 0건 사용자 → 빈 페이지 (예외 아님)
-  - [ ] 이미지가 `ReviewImageResponseDto`로 매핑되고, 페이지 크기가 이미지 개수 때문에 틀어지지 않음 (리뷰 1건에 이미지 2장 이상 케이스 포함)
-  - [ ] OSIV 비활성 상태에서 트랜잭션 밖 지연 로딩 없음 (DTO 변환이 `@Transactional(readOnly = true)` 안에서 끝남)
-  - [ ] TASK-010의 `ReviewControllerTest` 계속 통과
-  - [ ] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
-  - [ ] Critic APPROVE
+  - [x] 다른 사용자 리뷰 제외: 사용자 A·B 리뷰를 섞어 저장 → A 조회 결과에 B 리뷰 없음, `totalElements`가 A 건수와 같음
+  - [x] 정렬: createdAt desc, (createdAt이 같으면) id desc 순서 검증
+  - [x] 0건 사용자 → 빈 페이지 (예외 아님)
+  - [x] 이미지가 `ReviewImageResponseDto`로 매핑되고, 페이지 크기가 이미지 개수 때문에 틀어지지 않음 (리뷰 1건에 이미지 2장 이상 케이스 포함)
+  - [x] OSIV 비활성 상태에서 트랜잭션 밖 지연 로딩 없음 (DTO 변환이 `@Transactional(readOnly = true)` 안에서 끝남)
+  - [x] TASK-010의 `ReviewControllerTest` 계속 통과
+  - [x] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
+  - [x] Critic APPROVE
 - 메모:
   - review 테이블에 user·product·order_item FK와 `uq_review_order_item_id`가 있어 테스트 데이터는 실제 행을 먼저 만들어야 함 (리뷰마다 order_item 별도). 기존 Fixture 조합은 Coder가 확인
   - `createdAt`은 JPA Auditing이 채우므로 정렬 테스트에서 시각을 어떻게 다르게 만들지(저장 간격, `EntityManager` 네이티브 UPDATE 등)는 Coder 판단. createdAt 동일 시 id desc 검증도 포함
   - user_id 인덱스 없음 → 풀스캔 가능성. 인덱스 추가는 백로그(범위 밖)
   - `ReviewService` 생성자 의존성이 5개(`ReviewRepository`, `ReviewAuthorQuery`, `ProductApi`, `OrderItemApi`, `ApplicationEventPublisher`)라 ServiceTest에서는 모두 mock 필요
+  - [Coder] red 확인: ReviewRepositoryTest 먼저 작성 후 compileTestJava → `findAllWithDetailsByUserId` cannot find symbol(컴파일 실패)로 red 확인, 이후 구현
+  - [Coder] 정렬 테스트 데이터: 리뷰 4건 저장 후 `em.createQuery("update Review r set r.createdAt = ...")` bulk update로 createdAt 보정(2건은 동일 시각 → id desc 검증), flush+clear 후 조회. 리뷰마다 Order+OrderItem(addOrderItem + em.flush) 별도 생성
+  - [Coder] HHH90003004 경고(firstResult/maxResults with collection fetch; applying in memory)가 ReviewRepositoryTest 실행 로그에 실제로 출력됨. 기존 findAllWithDetailsByProductId와 같은 구조라 설계 변경 없이 유지 — 리뷰·이미지가 많은 사용자에서 메모리 페이지네이션 위험, 개선(@BatchSize/2단계 조회)은 별도 백로그 후보
+  - [Coder] ReviewServiceTest 작성(Repository mock, 매핑·빈 페이지 2건). 전체 ./gradlew test 193건 중 skipped 1, fail 0
+  - [Coder] 정렬 테스트 수정(Critic 반려 대응): createdAt을 저장 순서와 역전(firstSaved=base+2d, 동률 2건=base+1d, lastSaved=base). ORDER BY를 `r.id desc`로 임시 변경 시 테스트 FAIL 확인 후 원복
+  - [Advisor] 경과: 1차 Critic CONDITIONAL REJECT(정렬 테스트의 createdAt 순서가 id 순서와 같아 `ORDER BY r.id desc`만으로도 통과) → 위 정렬 테스트 수정 → 2차 Critic APPROVE (2026-12-01). 세션 중단·재개 있었음
 
 ### TASK-012: 평점 요약 — Controller `GET /products/{productId}/summary` + ControllerTest (테스트 먼저)
 - 상태: 🔲
@@ -216,6 +222,7 @@
 - 주문 취소 lost update 회귀 테스트 — `OrderService.cancelPendingOrder`가 잠금 전 status로 `validateCancelable` 판단. OSIV 비활성화로 함께 고쳐졌을 것으로 보지만 재현 테스트 없음 (출처: TASK-009 메모)
 - 관리자 상품 상태 변경 API — pagopa-web `src/pages/admin/AdminProductsPage.js`가 `/admin/products/{productId}/status`에 `{status}` 바디를 보내지만 백엔드 엔드포인트 없음 (출처: TASK-008 메모)
 - review `user_id` 인덱스 추가 — `GET /api/v1/reviews/me`(TASK-011)가 `WHERE user_id = ? ORDER BY created_at desc, id desc`로 조회하지만 user_id 인덱스가 없음(현재 `idx_review_product_id_created_at`만). 새 Flyway 마이그레이션(V14~) 필요 (출처: sprint-02 범위 밖)
+- 리뷰 목록 쿼리 메모리 페이지네이션 개선 — `findAllWithDetailsByProductId`·`findAllWithDetailsByUserId`가 `LEFT JOIN FETCH r.images` + Pageable 조합이라 HHH90003004(collection fetch + firstResult/maxResults, 메모리에서 페이징) 경고가 실제로 발생. 후보: `@BatchSize`/`default_batch_fetch_size`, ID 먼저 페이징 후 2단계 조회. 사용자에게 옵션 제시 후 결정 (출처: TASK-011 메모)
 
 ## 완료된 태스크
 
@@ -232,6 +239,7 @@
 | TASK-009 | OSIV 비활성화 — 숨김 처리가 잠금 전 재고 값을 덮어쓰는 버그 (lost update) | 2026-11-30 | APPROVE | [sprint-01](docs/tasks/sprint-01-delete-hide.md) |
 | TASK-014 | 테스트 지원 어노테이션 정리 — ControllerSliceTest → ControllerWithoutFilterSliceTest 이름 변경 + ControllerIntegrationTest 신설·적용 | 2026-11-30 | APPROVE | - |
 | TASK-010 | 내 리뷰 목록 — Controller `GET /me` + ControllerTest | 2026-11-30 | APPROVE | - |
+| TASK-011 | 내 리뷰 목록 — Service·Repository 구현 + 테스트 | 2026-12-01 | APPROVE | - |
 
 ## 블로킹 이슈
 

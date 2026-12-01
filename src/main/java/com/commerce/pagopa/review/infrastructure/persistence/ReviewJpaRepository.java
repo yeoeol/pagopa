@@ -29,4 +29,23 @@ public interface ReviewJpaRepository extends JpaRepository<Review, Long>, Review
             @Param("productId") Long productId,
             Pageable pageable
     );
+
+    @Override
+    @Query(value = """
+            SELECT r
+            FROM Review r
+                LEFT JOIN FETCH r.images ri
+            WHERE r.userId = :userId
+            ORDER BY r.createdAt desc, r.id desc
+            """,
+            countQuery = """
+                    SELECT count(r)
+                    FROM Review r
+                    WHERE r.userId = :userId
+                    """
+    )
+    Page<Review> findAllWithDetailsByUserId(
+            @Param("userId") Long userId,
+            Pageable pageable
+    );
 }
