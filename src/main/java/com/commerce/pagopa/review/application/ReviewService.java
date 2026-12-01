@@ -24,8 +24,10 @@ import com.commerce.pagopa.ordering.api.OrderItemApi;
 import com.commerce.pagopa.ordering.api.OrderItemSummary;
 import com.commerce.pagopa.review.application.dto.request.ReviewCreateRequestDto;
 import com.commerce.pagopa.review.application.dto.request.ReviewUpdateRequestDto;
+import com.commerce.pagopa.review.application.dto.response.MyReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ProductReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ReviewResponseDto;
+import com.commerce.pagopa.review.application.dto.response.ReviewSummaryResponseDto;
 import com.commerce.pagopa.review.domain.Review;
 import com.commerce.pagopa.review.domain.ReviewImage;
 import com.commerce.pagopa.review.domain.ReviewRepository;
@@ -134,6 +136,32 @@ public class ReviewService {
                         review,
                         authors.get(review.getUserId())
                 ))
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public OffsetPageResponseDto<MyReviewResponseDto> findAllByUser(
+            Long userId,
+            Pageable pageable
+    ) {
+        return OffsetPageResponseDto.from(
+                reviewRepository.findAllWithDetailsByUserId(
+                        userId,
+                        pageable
+                )
+                        .map(MyReviewResponseDto::from)
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ReviewSummaryResponseDto getSummary(Long productId) {
+        if (!productApi.existsById(productId)) {
+            throw new BusinessException(PRODUCT_NOT_FOUND);
+        }
+
+        return ReviewSummaryResponseDto.of(
+                productId,
+                reviewRepository.countRatingsByProductId(productId)
         );
     }
 }

@@ -5,8 +5,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,6 +25,7 @@ import com.commerce.pagopa.identity.domain.UserRepository;
 import com.commerce.pagopa.identity.infrastructure.jwt.JwtTokenProvider;
 import com.commerce.pagopa.merchant.domain.Seller;
 import com.commerce.pagopa.merchant.domain.SellerRepository;
+import com.commerce.pagopa.support.ControllerIntegrationTest;
 import com.commerce.pagopa.support.fixture.CategoryFixture;
 import com.commerce.pagopa.support.fixture.CategoryFixture.CategoryTree;
 import com.commerce.pagopa.support.fixture.ProductFixture;
@@ -35,7 +34,6 @@ import com.commerce.pagopa.support.fixture.SellerFixture;
 import com.commerce.pagopa.support.fixture.UserFixture;
 import com.commerce.pagopa.support.fixture.UserRoleFixture;
 import com.commerce.pagopa.support.testcontainers.DatabaseCleaner;
-import com.commerce.pagopa.support.testcontainers.MySqlIntegrationTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -47,9 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 소유권 검사(@PreAuthorize)가 상품을 잠금 없이 먼저 읽은 뒤 다른 트랜잭션이 재고를 바꾸는 상황을 재현한다.
  * 같은 요청이 영속성 컨텍스트를 공유하면(OSIV) 잠금 조회가 캐시된 옛 인스턴스를 돌려줘 차감된 재고를 덮어쓴다.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@MySqlIntegrationTest
+@ControllerIntegrationTest
 class SellerProductStaleReadIntegrationTest {
 
     private static final String BASE_URL = "/api/v1/sellers/products";

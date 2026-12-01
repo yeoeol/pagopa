@@ -25,6 +25,13 @@ public interface ReviewRepository {
             Pageable pageable
     );
 
+    Page<Review> findAllWithDetailsByUserId(
+            Long userId,
+            Pageable pageable
+    );
+
+    List<RatingCount> countRatingsByProductId(Long productId);
+
     default Review findByIdOrThrow(Long id) {
         return findById(id).orElseThrow(() -> new BusinessException(REVIEW_NOT_FOUND));
     }

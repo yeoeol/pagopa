@@ -28,7 +28,7 @@ import com.commerce.pagopa.identity.infrastructure.security.config.WebConfig;
         )
 )
 @AutoConfigureMockMvc(addFilters = false)
-public @interface ControllerSliceTest {
+public @interface ControllerWithoutFilterSliceTest {
 
     @AliasFor(annotation = WebMvcTest.class, attribute = "controllers")
     Class<?>[] value() default {};
