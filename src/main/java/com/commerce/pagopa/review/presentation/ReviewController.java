@@ -33,6 +33,7 @@ import com.commerce.pagopa.review.application.dto.request.ReviewUpdateRequestDto
 import com.commerce.pagopa.review.application.dto.response.MyReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ProductReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ReviewResponseDto;
+import com.commerce.pagopa.review.application.dto.response.ReviewSummaryResponseDto;
 
 @Tag(
         name = "REVIEW API",
@@ -114,6 +115,17 @@ public class ReviewController {
                         )
                 )
         );
+    }
+
+    @Operation(
+            summary = "상품 평점 요약 조회",
+            description = "특정 상품의 리뷰 개수, 평균 평점, 점수별(1~5) 리뷰 개수를 조회합니다."
+    )
+    @GetMapping("/products/{productId}/summary")
+    public ResponseEntity<ApiResponse<ReviewSummaryResponseDto>> getSummary(
+            @PathVariable("productId") Long productId
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(reviewService.getSummary(productId)));
     }
 
     @Operation(

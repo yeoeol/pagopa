@@ -27,6 +27,7 @@ import com.commerce.pagopa.review.application.dto.request.ReviewUpdateRequestDto
 import com.commerce.pagopa.review.application.dto.response.MyReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ProductReviewResponseDto;
 import com.commerce.pagopa.review.application.dto.response.ReviewResponseDto;
+import com.commerce.pagopa.review.application.dto.response.ReviewSummaryResponseDto;
 import com.commerce.pagopa.review.domain.Review;
 import com.commerce.pagopa.review.domain.ReviewImage;
 import com.commerce.pagopa.review.domain.ReviewRepository;
@@ -150,5 +151,10 @@ public class ReviewService {
                 )
                         .map(MyReviewResponseDto::from)
         );
+    }
+
+    @Transactional(readOnly = true)
+    public ReviewSummaryResponseDto getSummary(Long productId) {
+        throw new UnsupportedOperationException();
     }
 }

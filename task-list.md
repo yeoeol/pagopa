@@ -140,7 +140,7 @@
   - [Advisor] 경과: 1차 Critic CONDITIONAL REJECT(정렬 테스트의 createdAt 순서가 id 순서와 같아 `ORDER BY r.id desc`만으로도 통과) → 위 정렬 테스트 수정 → 2차 Critic APPROVE (2026-12-01). 세션 중단·재개 있었음
 
 ### TASK-012: 평점 요약 — Controller `GET /products/{productId}/summary` + ControllerTest (테스트 먼저)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: LOW
 - 의존: TASK-011 (논리적으로는 독립. 같은 `ReviewController`/`ReviewControllerTest`/`ReviewService`를 수정하므로 순차 실행)
 - verify: `./gradlew test --tests "com.commerce.pagopa.review.presentation.ReviewControllerTest"`
@@ -151,19 +151,21 @@
   - src/main/java/com/commerce/pagopa/review/application/ReviewService.java (`ReviewSummaryResponseDto getSummary(Long productId)` 같은 메서드 **시그니처만**, 본문 `throw new UnsupportedOperationException()` — 구현은 TASK-013. 메서드명은 Coder 판단)
 - 경계: Controller·응답 DTO·Service 시그니처까지만. 집계 쿼리·평균 계산·1~5 키 채우기는 TASK-013
 - 완료 기준:
-  - [ ] 엔드포인트를 추가하기 전에 테스트가 실패(red)하는 것을 확인하고 메모에 기록
-  - [ ] 정상: 200 + `data.productId·reviewCount·averageRating·ratingCounts` 검증 (Map 키는 JSON에서 문자열 `"1"`~`"5"`로 직렬화되므로 jsonPath는 `$.data.ratingCounts['1']` 형태). mock 응답의 `averageRating`을 `4.3`으로 두고 `jsonPath("$.data.averageRating").value(4.3)`로 확인 (double 직렬화 형태 확인용)
-  - [ ] 0건: Service mock이 `(productId, 0, 0.0, {1..5 → 0})`을 반환 → 200, `averageRating = 0.0`, 분포 5개 키 모두 0
-  - [ ] 빠진 점수 0 채움: mock 응답에 일부 점수만 값이 있고 나머지 0인 경우 5개 키가 모두 응답에 존재
-  - [ ] 상품 없음: Service mock이 `BusinessException(PRODUCT_NOT_FOUND)` → 404 + `success:false`, `PRODUCT_001`
-  - [ ] 기존 `GET /products/{productId}`(상품별 리뷰 목록)와 매핑이 겹치지 않음 (기존 엔드포인트 테스트가 있다면 함께 통과)
+  - [x] 엔드포인트를 추가하기 전에 테스트가 실패(red)하는 것을 확인하고 메모에 기록
+  - [x] 정상: 200 + `data.productId·reviewCount·averageRating·ratingCounts` 검증 (Map 키는 JSON에서 문자열 `"1"`~`"5"`로 직렬화되므로 jsonPath는 `$.data.ratingCounts['1']` 형태). mock 응답의 `averageRating`을 `4.3`으로 두고 `jsonPath("$.data.averageRating").value(4.3)`로 확인 (double 직렬화 형태 확인용)
+  - [x] 0건: Service mock이 `(productId, 0, 0.0, {1..5 → 0})`을 반환 → 200, `averageRating = 0.0`, 분포 5개 키 모두 0
+  - [x] 빠진 점수 0 채움: mock 응답에 일부 점수만 값이 있고 나머지 0인 경우 5개 키가 모두 응답에 존재
+  - [x] 상품 없음: Service mock이 `BusinessException(PRODUCT_NOT_FOUND)` → 404 + `success:false`, `PRODUCT_001`
+  - [x] 기존 `GET /products/{productId}`(상품별 리뷰 목록)와 매핑이 겹치지 않음 (기존 엔드포인트 테스트가 있다면 함께 통과)
   - 미인증 401: TASK-015에서 검증 (슬라이스 테스트는 필터가 꺼져 있어 검증 불가. 이 태스크 완료 조건 아님)
-  - [ ] 문자열 입력 없음 → ""·"  " 케이스 해당 없음
-  - [ ] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
-  - [ ] Critic APPROVE
+  - [x] 문자열 입력 없음 → ""·"  " 케이스 해당 없음
+  - [x] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
+  - [x] Critic APPROVE
 - 메모:
   - Controller 슬라이스 테스트는 Service를 mock하므로 "0 채움"·"0건" 케이스는 응답 직렬화 형태 검증이다. 실제 채움 로직 검증은 TASK-013
   - 기존 컨트롤러가 path variable에 `@Positive`를 쓰지 않으므로 이 태스크에서도 추가하지 않는다 (요구사항에 없음)
+  - [Coder] red 확인: DTO·Service 시그니처(getSummary)만 먼저 만들고 Controller 매핑 없이 `ReviewControllerTest` 실행 → 8 tests 중 신규 5개 FAILED, 기존 3개 pass. 이후 `@GetMapping("/products/{productId}/summary") getSummary` 추가 → 8/8 pass. 전체 `./gradlew test` 198 tests / 0 fail / 1 skipped
+  - [Coder] 메서드명: Service `getSummary(Long productId)`, Controller `getSummary`
 
 ### TASK-013: 평점 요약 — 집계 쿼리·Service 구현 + 테스트 (테스트 먼저)
 - 상태: 🔲
@@ -240,6 +242,7 @@
 | TASK-014 | 테스트 지원 어노테이션 정리 — ControllerSliceTest → ControllerWithoutFilterSliceTest 이름 변경 + ControllerIntegrationTest 신설·적용 | 2026-11-30 | APPROVE | - |
 | TASK-010 | 내 리뷰 목록 — Controller `GET /me` + ControllerTest | 2026-11-30 | APPROVE | - |
 | TASK-011 | 내 리뷰 목록 — Service·Repository 구현 + 테스트 | 2026-12-01 | APPROVE | - |
+| TASK-012 | 평점 요약 — Controller `GET /products/{productId}/summary` + ControllerTest | 2026-12-01 | APPROVE | - |
 
 ## 블로킹 이슈
 
