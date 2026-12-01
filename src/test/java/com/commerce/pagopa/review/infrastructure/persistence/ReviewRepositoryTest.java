@@ -26,6 +26,8 @@ import com.commerce.pagopa.merchant.domain.SellerRepository;
 import com.commerce.pagopa.ordering.domain.order.Order;
 import com.commerce.pagopa.ordering.domain.order.OrderItem;
 import com.commerce.pagopa.ordering.domain.order.OrderRepository;
+import com.commerce.pagopa.review.application.dto.response.ProductReviewResponseDto;
+import com.commerce.pagopa.review.application.dto.response.ReviewImageResponseDto;
 import com.commerce.pagopa.review.domain.RatingCount;
 import com.commerce.pagopa.review.domain.Review;
 import com.commerce.pagopa.review.domain.ReviewImage;
@@ -40,6 +42,7 @@ import com.commerce.pagopa.support.fixture.UserFixture;
 import com.commerce.pagopa.support.testcontainers.MySqlIntegrationTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 @Transactional
 @SpringBootTest
@@ -248,6 +251,178 @@ class ReviewRepositoryTest {
     }
 
     @Test
+    void findAllWithDetailsByProductId_excludesOtherProductsReviews() {
+        // given
+        Review mine1 = persistReviewWithRating(
+                userA,
+                product,
+                5
+        );
+        Review mine2 = persistReviewWithRating(
+                userB,
+                product,
+                4
+        );
+        Product other = productRepository.save(
+                ProductFixture.aProduct(
+                        product.getCategory(),
+                        product.getSellerId()
+                )
+        );
+        persistReviewWithRating(
+                userA,
+                other,
+                3
+        );
+        flushAndClear();
+
+        // when
+        Page<Review> result = reviewRepository.findAllWithDetailsByProductId(
+                product.getId(),
+                PageRequest.of(
+                        0,
+                        10
+                )
+        );
+
+        // then
+        assertThat(result.getContent()).extracting(Review::getId)
+                .containsExactlyInAnyOrder(
+                        mine1.getId(),
+                        mine2.getId()
+                );
+        assertThat(result.getTotalElements()).isEqualTo(2);
+    }
+
+    @Test
+    void findAllWithDetailsByProductId_pageSizeAndTotalNotAffectedByImageCount() {
+        // given: 리뷰 3건, 이미지 각 3/2/0장
+        Review r1 = persistReviewWithImages(
+                userA,
+                product,
+                3
+        );
+        Review r2 = persistReviewWithImages(
+                userA,
+                product,
+                2
+        );
+        Review r3 = persistReviewWithImages(
+                userA,
+                product,
+                0
+        );
+        flushAndClear();
+
+        // when
+        Page<Review> first = reviewRepository.findAllWithDetailsByProductId(
+                product.getId(),
+                PageRequest.of(
+                        0,
+                        2
+                )
+        );
+        Page<Review> second = reviewRepository.findAllWithDetailsByProductId(
+                product.getId(),
+                PageRequest.of(
+                        1,
+                        2
+                )
+        );
+
+        // then: 이미지 행 수(5행)가 아니라 리뷰 수 기준
+        assertThat(first.getContent()).extracting(Review::getId)
+                .containsExactly(
+                        r3.getId(),
+                        r2.getId()
+                );
+        assertThat(first.getTotalElements()).isEqualTo(3);
+        assertThat(first.getTotalPages()).isEqualTo(2);
+        assertThat(second.getContent()).extracting(Review::getId)
+                .containsExactly(r1.getId());
+    }
+
+    @Test
+    void findAllWithDetailsByProductId_loadsImagesAfterClear() {
+        // given: 이미지 3/2/0장. 저장값은 persistReviewWithImages 규칙(url=/i.png, displayOrder=i+1)
+        Review r1 = persistReviewWithImages(
+                userA,
+                product,
+                3
+        );
+        Review r2 = persistReviewWithImages(
+                userA,
+                product,
+                2
+        );
+        Review r3 = persistReviewWithImages(
+                userA,
+                product,
+                0
+        );
+        Long id1 = r1.getId();
+        Long id2 = r2.getId();
+        Long id3 = r3.getId();
+        flushAndClear();
+
+        // when
+        Page<Review> result = reviewRepository.findAllWithDetailsByProductId(
+                product.getId(),
+                PageRequest.of(
+                        0,
+                        10
+                )
+        );
+
+        // then
+        assertThat(result.getContent()).hasSize(3);
+        for (Review review : result.getContent()) {
+            ProductReviewResponseDto dto = ProductReviewResponseDto.from(
+                    review,
+                    null
+            );
+            if (review.getId().equals(id1)) {
+                assertThat(dto.images()).extracting(
+                        ReviewImageResponseDto::imageUrl,
+                        ReviewImageResponseDto::displayOrder
+                )
+                        .containsExactlyInAnyOrder(
+                                tuple(
+                                        "https://img.test/0.png",
+                                        1
+                                ),
+                                tuple(
+                                        "https://img.test/1.png",
+                                        2
+                                ),
+                                tuple(
+                                        "https://img.test/2.png",
+                                        3
+                                )
+                        );
+            } else if (review.getId().equals(id2)) {
+                assertThat(dto.images()).extracting(
+                        ReviewImageResponseDto::imageUrl,
+                        ReviewImageResponseDto::displayOrder
+                )
+                        .containsExactlyInAnyOrder(
+                                tuple(
+                                        "https://img.test/0.png",
+                                        1
+                                ),
+                                tuple(
+                                        "https://img.test/1.png",
+                                        2
+                                )
+                        );
+            } else {
+                assertThat(review.getId()).isEqualTo(id3);
+                assertThat(dto.images()).isEmpty();
+            }
+        }
+    }
+
+    @Test
     void countRatingsByProductId_groupsByRatingAndExcludesOtherProducts() {
         // given: 이 상품 5점 2건, 3점 1건 + 다른 상품 1점 1건
         persistReviewWithRating(
@@ -337,6 +512,34 @@ class ReviewRepositoryTest {
                         author.getId()
                 )
         );
+    }
+
+    private Review persistReviewWithImages(User author, Product target, int imageCount) {
+        Order order = orderRepository.save(OrderFixture.anOrder(author.getId()));
+        OrderItem orderItem = OrderItemFixture.anOrderItem(
+                "test-product",
+                1000,
+                target.getId(),
+                order
+        );
+        order.addOrderItem(orderItem);
+        em.flush();
+
+        Review review = ReviewFixture.aReview(
+                target.getId(),
+                orderItem.getId(),
+                author.getId()
+        );
+        for (int i = 0; i < imageCount; i++) {
+            review.addImage(
+                    ReviewImage.create(
+                            "https://img.test/" + i + ".png",
+                            i + 1,
+                            review
+                    )
+            );
+        }
+        return reviewRepository.save(review);
     }
 
     private Review persistReview(User author, int imageCount) {

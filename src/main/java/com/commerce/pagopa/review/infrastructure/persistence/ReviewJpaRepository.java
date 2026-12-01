@@ -18,7 +18,6 @@ public interface ReviewJpaRepository extends JpaRepository<Review, Long>, Review
     @Query(value = """
             SELECT r
             FROM Review r
-                LEFT JOIN FETCH r.images ri
             WHERE r.productId = :productId
             ORDER BY r.createdAt desc, r.id desc
             """,
@@ -37,7 +36,6 @@ public interface ReviewJpaRepository extends JpaRepository<Review, Long>, Review
     @Query(value = """
             SELECT r
             FROM Review r
-                LEFT JOIN FETCH r.images ri
             WHERE r.userId = :userId
             ORDER BY r.createdAt desc, r.id desc
             """,
