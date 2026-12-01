@@ -200,7 +200,7 @@
   - [Coder] 구현: `GROUP BY r.rating` 1회 쿼리(`RatingCount(rating, count)` projection, review/domain) → `ReviewSummaryResponseDto.of`에서 1~5 0 채움, 정수 합/개수를 `BigDecimal.divide(scale 1, HALF_UP)`로 평균 계산(DB AVG·double 나눗셈 미사용 → 4.15 같은 이진 오차 회피). 경계값(4.25/4.24/정수/4.15)은 ServiceTest에서 분포 mock으로 검증. red 확인: ServiceTest 7건 UnsupportedOperationException, RepositoryTest는 컴파일 red(RatingCount·메서드 없음)
 
 ### TASK-015: 리뷰 조회 API 미인증 401 통합 테스트 (토큰 없음 / 토큰 무효)
-- 상태: 🔲
+- 상태: ✅
 - 복잡도: LOW
 - 의존: TASK-014, TASK-011, TASK-013 (두 엔드포인트와 `@ControllerIntegrationTest`가 있어야 함)
 - verify: `./gradlew test --tests "com.commerce.pagopa.review.presentation.ReviewQueryAuthIntegrationTest"` (**Docker 필요** — Testcontainers MySQL)
@@ -208,17 +208,18 @@
   - src/test/java/com/commerce/pagopa/review/presentation/ReviewQueryAuthIntegrationTest.java (신규, 이름은 가칭. `@ControllerIntegrationTest`, `ReviewService`는 `@MockitoBean`. `assistant/chat/presentation/AssistantMessageDeleteAuthIntegrationTest` 패턴 참고)
 - 경계: 테스트 파일 1개만 추가. 프로덕션 코드·SecurityConfig 변경 금지
 - 완료 기준:
-  - [ ] `GET /api/v1/reviews/me` — Authorization 헤더 없음 → 401 + `AUTH_001`
-  - [ ] `GET /api/v1/reviews/me` — 잘못된 토큰 → 401 + `AUTH_003`
-  - [ ] `GET /api/v1/reviews/products/{productId}/summary` — Authorization 헤더 없음 → 401 + `AUTH_001`
-  - [ ] `GET /api/v1/reviews/products/{productId}/summary` — 잘못된 토큰 → 401 + `AUTH_003`
-  - [ ] 각 케이스에서 `ReviewService` 호출 없음 (`verifyNoInteractions`)
-  - [ ] 프로덕션 코드 변경 없음 (`git diff --stat -- src/main` 비어 있음)
-  - [ ] 문자열 입력 없음 → ""·"  " 케이스 해당 없음 (토큰 값은 요청 DTO 입력 검증 대상 아님)
-  - [ ] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
-  - [ ] Critic APPROVE
+  - [x] `GET /api/v1/reviews/me` — Authorization 헤더 없음 → 401 + `AUTH_001`
+  - [x] `GET /api/v1/reviews/me` — 잘못된 토큰 → 401 + `AUTH_003`
+  - [x] `GET /api/v1/reviews/products/{productId}/summary` — Authorization 헤더 없음 → 401 + `AUTH_001`
+  - [x] `GET /api/v1/reviews/products/{productId}/summary` — 잘못된 토큰 → 401 + `AUTH_003`
+  - [x] 각 케이스에서 `ReviewService` 호출 없음 (`verifyNoInteractions`)
+  - [x] 프로덕션 코드 변경 없음 (`git diff --stat -- src/main` 비어 있음)
+  - [x] 문자열 입력 없음 → ""·"  " 케이스 해당 없음 (토큰 값은 요청 DTO 입력 검증 대상 아님)
+  - [x] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
+  - [x] Critic APPROVE
 - 메모:
   - "잘못된 토큰" 헤더 형태와 AUTH_001/AUTH_003 검증 방식은 `AssistantMessageDeleteAuthIntegrationTest`·`SellerProductHideAuthIntegrationTest`의 기존 케이스를 그대로 따른다 (sprint-01 TASK-006 선례)
+  - [Coder] `ReviewQueryAuthIntegrationTest` 6 tests(2 엔드포인트 × 헤더 없음/형식 오류 토큰/다른 키 서명 토큰) 모두 pass, 프로덕션 변경 없음. 전체 `./gradlew test` 213 tests / 0 fail / 1 skipped
 
 
 ## 백로그 (지난 스프린트에서 분리만 하고 아직 등록하지 않은 태스크)
@@ -245,6 +246,7 @@
 | TASK-011 | 내 리뷰 목록 — Service·Repository 구현 + 테스트 | 2026-12-01 | APPROVE | - |
 | TASK-012 | 평점 요약 — Controller `GET /products/{productId}/summary` + ControllerTest | 2026-12-01 | APPROVE | - |
 | TASK-013 | 평점 요약 — 집계 쿼리·Service 구현 + 테스트 | 2026-12-01 | APPROVE | - |
+| TASK-015 | 리뷰 조회 API 미인증 401 통합 테스트 (토큰 없음 / 토큰 무효) | 2026-12-01 | APPROVE | - |
 
 ## 블로킹 이슈
 
