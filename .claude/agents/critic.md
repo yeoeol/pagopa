@@ -12,8 +12,8 @@ model: opus
 2. `cat task-list.md`로 검토 대상 태스크의 구현 범위와 완료 기준을 확인한다.
 
 ## 검토 대상 확인
-- 브리프가 커밋을 지정하면(예: HEAD): `git log --oneline -3`, `git show --stat HEAD`, `git diff HEAD~1 HEAD -- src/`
-- 지정이 없으면 커밋 전 작업 트리: `git status`, `git diff --stat`, `git diff`, 새 파일은 직접 읽는다.
+- 브리프가 커밋을 지정하면(예: HEAD): `git log --oneline -3 <커밋>`, `git show --stat <커밋>`, `git show <커밋>` (브리프가 지정한 커밋을 그대로 쓴다. 경로 제한 없이 커밋 전체 — build.gradle·문서 등 src/ 밖 변경도 본다)
+- 지정이 없으면 커밋 전 작업 트리: `git status --porcelain`, `git diff HEAD --stat`, `git diff HEAD` (staged·unstaged 변경을 함께 본다. `git diff`만으로는 staged 변경이 빠진다). untracked 파일(`??`)은 diff에 나타나지 않으므로 Read로 직접 읽는다.
 - diff의 파일이 태스크 구현 범위를 벗어났으면 그것도 지적한다.
 
 ## 재실행 (직접 실행한 결과만 근거로 삼는다)

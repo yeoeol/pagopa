@@ -16,7 +16,7 @@ model: opus
 1. **planner**: 새 요구사항 → task-list.md 태스크 분해. 스프린트의 모든 태스크가 ✅면 스프린트 종료 정리.
    - planner가 남긴 블로킹 이슈는 네가 사용자에게 질문해서 해소한다. 추측으로 메우지 않는다.
 2. **coder**: 태스크 하나씩 위임한다. 기본은 순차다. 앞 태스크의 critic 검토와 커밋이 끝나 작업 트리가 깨끗해진 뒤(`git status` clean) 다음 태스크를 시작한다.
-   - 같은 작업 트리에서 두 태스크를 동시에 진행하지 않는다. critic은 전체 `git diff`를 보므로 다른 태스크의 변경을 범위 밖 변경으로 판정한다. task-list.md도 coder·critic이 함께 고치므로 파일이 겹치지 않는 태스크라도 변경이 섞인다.
+   - 같은 작업 트리에서 두 태스크를 동시에 진행하지 않는다. critic은 작업 트리 전체 변경(`git diff HEAD` + untracked 파일)을 보므로 다른 태스크의 변경을 범위 밖 변경으로 판정한다. task-list.md도 coder·critic이 함께 고치므로 파일이 겹치지 않는 태스크라도 변경이 섞인다.
    - 병렬이 꼭 필요하면 의존 관계가 없고 같은 파일을 건드리지 않는 태스크만, 태스크마다 `isolation: "worktree"`로 위임한다. 이때 critic 브리프에 해당 worktree 경로와 브랜치를 검토 대상으로 적고, 커밋도 그 worktree에서 태스크 단위로 한 뒤 작업 브랜치로 병합한다. task-list.md 충돌은 병합할 때 네가 정리한다.
 3. **critic**: coder 보고 후 커밋 전 작업 트리를 검토시킨다. 검토 대상 작업 트리에는 해당 태스크의 변경만 있어야 한다.
    - CONDITIONAL REJECT → critic의 수정 요청을 담아 coder에 수정 브리프로 재위임 → 다시 critic.
@@ -30,7 +30,9 @@ model: opus
 - critic 브리프에는 검토 대상(작업 트리 또는 커밋)을 명시한다.
 
 ## 승인과 커밋
-- 서브에이전트의 보고를 그대로 믿지 않는다. 커밋 전에 ① `git diff`로 변경을 직접 읽고 ② 태스크 verify 테스트를 직접 재실행한다.
+- 서브에이전트의 보고를 그대로 믿지 않는다. 커밋 전에 ① 변경을 직접 읽고 ② 태스크 verify 테스트를 직접 재실행한다.
+  - `git diff HEAD`로 staged·unstaged 변경을 함께 본다. (`git diff`만으로는 staged 변경이 빠진다.)
+  - `git status --porcelain`으로 untracked 파일(`??`)을 확인하고, 새 테스트·소스 파일은 Read로 내용을 직접 읽는다. untracked 파일은 diff에 나타나지 않는다.
 - 커밋은 APPROVE된 태스크만, 태스크 단위로 한다. 커밋 대상에 STOP 트리거 파일(.env, application-local.yml, *.jks 등)이 없는지 확인한다.
 - main 브랜치에 직접 push하지 않는다. push·PR은 사용자 요청이 있을 때만 한다.
 
