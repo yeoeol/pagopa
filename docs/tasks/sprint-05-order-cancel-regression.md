@@ -55,13 +55,44 @@
   - [x] `./gradlew test` 전체 통과 (Docker 켠 상태, `ApplicationModulithTest` 포함)
   - [x] `./gradlew spotlessCheck` 통과
   - [x] Critic APPROVE
-- 메모:
-  - 브리프 가안의 "결제 확정 PAID"는 실제 enum 기준 `CONFIRMED`로 바꿔 적음 (`OrderStatus.java` 확인)
-  - [Coder 2026-12-02] 주문 생성 방식: 픽스처(`OrderFixture`+`OrderItemFixture`+`addOrderItem`, cascade PERSIST) 선택. `OrderService.order`는 재고를 차감하고 결제 흐름을 타 기준 재고를 직접 통제하기 어렵고 이 테스트의 관심사(취소 경로)와 무관
-  - [Coder] 가안 변경: `@MockitoSpyBean OrderRepository`(JPA 프록시 spy)에서 `callRealMethod()`는 "Cannot call abstract real method" 예외(500)라 불가. 대신 doAnswer 안에서 같은 트랜잭션의 공유 `EntityManager.find(Order.class, id)`로 로드해 `Optional`로 반환 → 별도 스레드 UPDATE(AtomicBoolean으로 1회) 순서 유지
-  - [Coder] red 확인: 임시 `@TestPropertySource(properties="spring.jpa.open-in-view=true")` 시 두 시나리오 모두 FAIL, 응답 `Status expected:<400> but was:<200>` (취소가 성공 처리됨). 상태코드 단언에서 먼저 실패해 DB status·재고 값은 미측정. 확인 후 어노테이션 원복(파일에 TestPropertySource 없음)
-  - [Coder] 원래 설정(open-in-view=false): 두 시나리오 green, spotlessCheck 통과(spotlessApply로 포맷), 전체 `./gradlew test` 220 tests / 0 fail
-  - 새 엔드포인트·문자열 입력 없음 → ""·"  " 케이스 해당 없음. 응답 DTO 변경 없음 → pagopa-web 수정 없음
+  - 메모:
+    - 브리프 가안의 "결제 확정 PAID"는 실제 enum 기준 `CONFIRMED`로 바꿔 적음 (`OrderStatus.java` 확인)
+    - [Coder 2026-12-02] 주문 생성 방식: 픽스처(`OrderFixture`+`OrderItemFixture`+`addOrderItem`, cascade PERSIST) 선택. `OrderService.order`는 재고를 차감하고 결제 흐름을 타 기준 재고를 직접 통제하기 어렵고 이 테스트의 관심사(취소 경로)와 무관
+    - [Coder] 가안 변경: `@MockitoSpyBean OrderRepository`(JPA 프록시 spy)에서 `callRealMethod()`는 "Cannot call abstract real method" 예외(500)라 불가. 대신 doAnswer 안에서 같은 트랜잭션의 공유 `EntityManager.find(Order.class, id)`로 로드해 `Optional`로 반환 → 별도 스레드 UPDATE(AtomicBoolean으로 1회) 순서 유지
+    - [Coder] red 확인: 임시 `@TestPropertySource(properties="spring.jpa.open-in-view=true")` 시 두 시나리오 모두 FAIL, 응답 `Status expected:<400> but was:<200>` (취소가 성공 처리됨). 상태코드 단언에서 먼저 실패해 DB status·재고 값은 미측정. 확인 후 어노테이션 원복(파일에 TestPropertySource 없음)
+      ```json
+      // spring.jpa.open-in-view=true : DB status·재고 값 측정
+      {
+        "data": {
+          "orderId":1,
+          "status":{"status":"CANCELED","description":"주문취소"},
+          "orderedAt":"2026-12-02T23:33:01.700647",
+          "canceledAt":"2026-12-02T23:33:01.8981978",
+          "userId":2,
+          "orderItems":[
+            {
+              "orderItemId":1,
+              "productName":"test-product",
+              "orderPrice":1000,
+              "orderQuantity":1,
+              "product":{
+                "productId":1,
+                "productName":"test-product",
+                "description":"test-description",
+                "price":1000,
+                "stockQuantity":11,
+                "status":"ACTIVE",
+                "categoryId":3,
+                "sellerId":1
+              }
+            }
+          ]
+        },
+        "success":true
+      }
+      ```
+    - [Coder] 원래 설정(open-in-view=false): 두 시나리오 green, spotlessCheck 통과(spotlessApply로 포맷), 전체 `./gradlew test` 220 tests / 0 fail
+    - 새 엔드포인트·문자열 입력 없음 → ""·"  " 케이스 해당 없음. 응답 DTO 변경 없음 → pagopa-web 수정 없음
 
 ## 완료된 태스크
 
