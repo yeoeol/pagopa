@@ -19,6 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.commerce.pagopa.catalog.application.dto.request.ProductSearchCondition;
+import com.commerce.pagopa.catalog.application.dto.response.ProductImageResponseDto;
+import com.commerce.pagopa.catalog.application.dto.response.ProductResponseDto;
 import com.commerce.pagopa.catalog.domain.*;
 import com.commerce.pagopa.identity.domain.Role;
 import com.commerce.pagopa.identity.domain.RoleRepository;
@@ -134,6 +136,63 @@ class ProductRepositoryTest {
                 PageRequest.of(0, 20)
         );
         assertThat(results.getContent()).hasSize(products.size());
+    }
+
+    @Test
+    void searchProducts_paging_isNotAffectedByImageCount() {
+        Product imgThree = saveProductWithImages("imgpage-3", 3);
+        Product imgTwo = saveProductWithImages("imgpage-2", 2);
+        Product imgNone = saveProductWithImages("imgpage-0", 0);
+        entityManager.flush();
+        entityManager.clear();
+
+        ProductSearchCondition condition = new ProductSearchCondition("imgpage");
+        Page<Product> firstPage = productRepository.searchProducts(condition, PageRequest.of(0, 2));
+        Page<Product> secondPage = productRepository.searchProducts(condition, PageRequest.of(1, 2));
+
+        assertThat(firstPage.getContent()).hasSize(2);
+        assertThat(firstPage.getTotalElements()).isEqualTo(3);
+        assertThat(firstPage.getTotalPages()).isEqualTo(2);
+        assertThat(secondPage.getContent()).hasSize(1);
+        assertThat(firstPage.getContent()).extracting(Product::getId)
+                .containsExactly(imgNone.getId(), imgTwo.getId());
+        assertThat(secondPage.getContent()).extracting(Product::getId)
+                .containsExactly(imgThree.getId());
+        assertThat(firstPage.getContent()).extracting(Product::getId)
+                .doesNotContainAnyElementsOf(
+                        secondPage.getContent().stream().map(Product::getId).toList()
+                );
+    }
+
+    @Test
+    void searchProducts_loadsImagesInDisplayOrder() {
+        Product imgThree = saveProductWithImages("imgload-3", 3);
+        Product imgTwo = saveProductWithImages("imgload-2", 2);
+        Product imgNone = saveProductWithImages("imgload-0", 0);
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<Product> results = productRepository.searchProducts(
+                new ProductSearchCondition("imgload"),
+                PageRequest.of(0, 10)
+        );
+
+        List<ProductResponseDto> dtos = results.getContent().stream()
+                .map(ProductResponseDto::from)
+                .toList();
+
+        assertThat(dtos).extracting(ProductResponseDto::productId)
+                .containsExactly(imgNone.getId(), imgTwo.getId(), imgThree.getId());
+        assertThat(dtos.get(0).productImages()).isEmpty();
+        assertThat(dtos.get(1).productImages())
+                .extracting(ProductImageResponseDto::imageUrl)
+                .containsExactly("imgload-2-0.png", "imgload-2-1.png");
+        assertThat(dtos.get(2).productImages())
+                .extracting(ProductImageResponseDto::imageUrl)
+                .containsExactly("imgload-3-0.png", "imgload-3-1.png", "imgload-3-2.png");
+        assertThat(dtos.get(2).productImages())
+                .extracting(ProductImageResponseDto::displayOrder)
+                .containsExactly(0, 1, 2);
     }
 
     @Test
@@ -301,6 +360,27 @@ class ProductRepositoryTest {
         assertThat(results)
                 .extracting(Product::getId)
                 .containsExactlyElementsOf(expectedIds);
+    }
+
+    // displayOrder를 역순으로 추가해 @OrderBy 정렬이 적용되는지 확인할 수 있게 한다
+    private Product saveProductWithImages(String name, int imageCount) {
+        Product product = ProductFixture.aProduct(
+                name,
+                "desc",
+                1000,
+                10,
+                category,
+                products.getFirst().getSellerId()
+        );
+        for (int order = imageCount - 1; order >= 0; order--) {
+            product.addImage(ProductImage.create(
+                    name + "-" + order + ".png",
+                    order,
+                    order == 0,
+                    product
+            ));
+        }
+        return productRepository.save(product);
     }
 
     private List<Long> productIds() {

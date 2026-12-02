@@ -26,7 +26,6 @@ import com.commerce.pagopa.catalog.domain.QCategory;
 
 import static com.commerce.pagopa.catalog.domain.QCategory.category;
 import static com.commerce.pagopa.catalog.domain.QProduct.product;
-import static com.commerce.pagopa.catalog.domain.QProductImage.productImage;
 import static org.springframework.util.StringUtils.hasText;
 
 @RequiredArgsConstructor
@@ -153,15 +152,9 @@ public class ProductRepositoryCustomImpl implements ProductRepositoryCustom {
             Pageable pageable
     ) {
         List<Product> products = queryFactory.selectFrom(product)
-                .distinct()
                 .leftJoin(
                         product.category,
                         category
-                )
-                .fetchJoin()
-                .leftJoin(
-                        product.images,
-                        productImage
                 )
                 .fetchJoin()
                 .where(nameStartsWith(condition.productName()))

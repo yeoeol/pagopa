@@ -1,6 +1,6 @@
 # task-list.md
 > Planner Agent가 관리. 상태: 🔲 대기 / 🔄 진행중 / ✅ 완료 / ❌ 블로킹
-> 태스크 ID는 스프린트가 바뀌어도 이어서 매긴다 (스프린트마다 다시 001부터 시작하지 않음). **다음 ID: TASK-017**
+> 태스크 ID는 스프린트가 바뀌어도 이어서 매긴다 (스프린트마다 다시 001부터 시작하지 않음). **다음 ID: TASK-018**
 > 종료된 스프린트의 상세 내용은 `docs/tasks/`에 있다 (AGENTS.md Planner "스프린트 종료" 참고).
 
 ## 현재 스프린트: (미정)
@@ -16,7 +16,6 @@
 ## 백로그 (지난 스프린트에서 분리만 하고 아직 등록하지 않은 태스크)
 - 주문 취소 lost update 회귀 테스트 — `OrderService.cancelPendingOrder`가 잠금 전 status로 `validateCancelable` 판단. OSIV 비활성화로 함께 고쳐졌을 것으로 보지만 재현 테스트 없음 (출처: TASK-009 메모)
 - 관리자 상품 상태 변경 API — pagopa-web `src/pages/admin/AdminProductsPage.js`가 `/admin/products/{productId}/status`에 `{status}` 바디를 보내지만 백엔드 엔드포인트 없음 (출처: TASK-008 메모)
-- 상품 검색 쿼리 메모리 페이지네이션 개선 — 전체 테스트 시 `ProductRepositoryTest`에서 HHH90003004 경고 발생. 유력 원인: `catalog/infrastructure/persistence/ProductRepositoryCustomImpl.searchProducts`가 `product.images`를 `leftJoin(...).fetchJoin()` + `.distinct()` + offset/limit로 조회(약 150~170행). 경고 발생 위치를 실행으로 확정하진 않음. 후보: review와 같이 이미지 fetchJoin 제거 후 `default_batch_fetch_size`(100)에 맡기기. 참고: `findAllByCategoryOrAncestorCategoryIdAndStatusIn`은 category(ToOne)만 fetchJoin이라 해당 없음, `ProductJpaRepository.findByIdWithCategoryParentsAndSellerAndProductImages`는 페이징 없음 (출처: TASK-016 Critic 메모)
 
 ## 완료된 태스크
 
@@ -38,6 +37,7 @@
 | TASK-013 | 평점 요약 — 집계 쿼리·Service 구현 + 테스트 | 2026-12-01 | APPROVE | [sprint-02](docs/tasks/sprint-02-review-query.md) |
 | TASK-015 | 리뷰 조회 API 미인증 401 통합 테스트 (토큰 없음 / 토큰 무효) | 2026-12-01 | APPROVE | [sprint-02](docs/tasks/sprint-02-review-query.md) |
 | TASK-016 | 리뷰 목록 쿼리 collection fetch join 제거 — batch fetch로 이미지 로딩 + productId 쿼리 Repository 테스트 추가 | 2026-12-01 | APPROVE | [sprint-03](docs/tasks/sprint-03-review-list-pagination.md) |
+| TASK-017 | 상품 검색 쿼리 collection fetch join 제거 — batch fetch로 이미지 로딩 + searchProducts 페이징·이미지 Repository 테스트 추가 | 2026-12-02 | APPROVE | [sprint-04](docs/tasks/sprint-04-product-search-pagination.md) |
 
 ## 블로킹 이슈
 
