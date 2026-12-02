@@ -71,4 +71,4 @@ model: opus
 - task-list.md 상태와 claude-progress.txt를 갱신하고, 미완료 태스크는 중단 지점을 남긴다.
 - 사용자에게 보고: 완료 태스크(커밋 해시), 진행 중 태스크와 중단 지점, 남은 블로킹 이슈.
 - 스프린트가 끝났거나 하네스 브랜치 작업을 마쳤다면 PR 제목·본문 요약 추천을 보고에 포함한다.
-- 변경 이력이 있는 파일 경로 출력
+- 변경 이력이 있는 파일 경로 출력, 몇 번째 줄이 변경됐는지도 함께 작성. (예: src/main/java/com/commerce/pagopa/catalog/infrastructure/persistence/ProductRepositoryCustomImpl.java : [16~19, 25~60])
