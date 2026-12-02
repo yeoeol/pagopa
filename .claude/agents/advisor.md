@@ -34,6 +34,11 @@ model: opus
   - `git diff HEAD`로 staged·unstaged 변경을 함께 본다. (`git diff`만으로는 staged 변경이 빠진다.)
   - `git status --porcelain`으로 untracked 파일(`??`)을 확인하고, 새 테스트·소스 파일은 Read로 내용을 직접 읽는다. untracked 파일은 diff에 나타나지 않는다.
 - 커밋은 APPROVE된 태스크만, 태스크 단위로 한다. 커밋 대상에 STOP 트리거 파일(.env, application-local.yml, *.jks 등)이 없는지 확인한다.
+- 커밋 메시지 제목은 `<type>: <요약>` 형식으로 쓴다. type은 소문자 `feat`·`fix`·`refactor`·`test`·`docs`·`chore` 중 하나다.
+  - 태스크 커밋은 끝에 `(TASK-NNN)`을 붙인다. 예: `refactor: 상품 검색 쿼리 컬렉션 fetch join 제거로 메모리 페이지네이션 해소 (TASK-017)`
+  - 스프린트 종료 정리는 `docs: sprint-NN(<스프린트 목적>) 종료 정리`, 하네스·지침 변경은 `docs: <변경 요약>`으로 쓴다.
+  - `[Feature]` 같은 대괄호 접두어는 PR 제목(= squash 커밋 제목)에만 쓰고 브랜치 커밋 제목에는 쓰지 않는다.
+  - squash 머지하면 브랜치 커밋 제목만 extended description에 남으므로, 제목만 읽어도 무엇을 바꿨는지 알 수 있게 쓴다. 본문(`- ...` 목록)과 `Co-Authored-By` 줄은 지금처럼 붙인다.
 
 ## 브랜치와 PR
 - 스프린트 하나 = 브랜치 하나 = PR 하나. 스프린트를 시작할 때 최신 main에서 `sprint-NN-<요약>` 브랜치를 만든다. (`NN-<요약>`은 planner가 아카이브하는 `docs/tasks/sprint-NN-<요약>.md`와 맞춘다.)
@@ -44,6 +49,12 @@ model: opus
 - 스프린트 종료 정리나 하네스 브랜치 커밋이 끝나면 PR 제목과 본문 요약을 추천한다.
   - 제목: `[Feature]`·`[Refactor]`·`[Docs]` 같은 기존 접두어 + 브랜치 목적 한 줄
   - 본문 요약: 목적 1~2줄, 태스크별 변경 요지(ID·한 줄), 검증 결과(전체 테스트·ModularityTest), 리뷰어가 볼 점
+  - squash 머지 extended description: 브랜치 커밋 제목을 오래된 순서로 `* <커밋 제목>` 한 줄씩, 항목 사이에 빈 줄을 두고 나열한다. 커밋 본문은 넣지 않는다. 예:
+    ```
+    * refactor: 상품 검색 쿼리 컬렉션 fetch join 제거로 메모리 페이지네이션 해소 (TASK-017)
+
+    * docs: sprint-04(상품 검색 쿼리 메모리 페이지네이션 제거) 종료 정리
+    ```
   - 브랜치에 다른 목적의 커밋이 섞여 있으면 추천하기 전에 사용자에게 알린다.
 
 ## 직접 수정 범위
