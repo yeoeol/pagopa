@@ -82,7 +82,9 @@ class SellerUserRequestAuthIntegrationTest {
     @DisplayName("ROLE_ADMIN만 가진 사용자는 403")
     void requestSeller_roleAdminOnly_forbidden() throws Exception {
         mockMvc.perform(post(REQUEST_URL).header(HttpHeaders.AUTHORIZATION, tokenWithRole(RoleCode.ROLE_ADMIN)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value(ErrorCode.ACCESS_DENIED.getCode()));
 
         verifyNoInteractions(sellerUserService);
     }
@@ -91,7 +93,9 @@ class SellerUserRequestAuthIntegrationTest {
     @DisplayName("ROLE_SELLER만 가진 사용자는 403")
     void requestSeller_roleSellerOnly_forbidden() throws Exception {
         mockMvc.perform(post(REQUEST_URL).header(HttpHeaders.AUTHORIZATION, tokenWithRole(RoleCode.ROLE_SELLER)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value(ErrorCode.ACCESS_DENIED.getCode()));
 
         verifyNoInteractions(sellerUserService);
     }
@@ -100,7 +104,9 @@ class SellerUserRequestAuthIntegrationTest {
     @DisplayName("회귀: ROLE_USER는 다른 /api/v1/sellers/** 경로에 403")
     void hideProduct_roleUser_forbidden() throws Exception {
         mockMvc.perform(patch(HIDE_URL, 10L).header(HttpHeaders.AUTHORIZATION, tokenWithRole(RoleCode.ROLE_USER)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value(ErrorCode.ACCESS_DENIED.getCode()));
 
         verifyNoInteractions(sellerProductService);
     }

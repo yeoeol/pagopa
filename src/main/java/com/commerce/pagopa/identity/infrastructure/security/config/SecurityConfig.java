@@ -23,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import lombok.RequiredArgsConstructor;
 
+import com.commerce.pagopa.identity.infrastructure.handler.ApiAccessDeniedHandler;
 import com.commerce.pagopa.identity.infrastructure.handler.ApiAuthenticationEntryPoint;
 import com.commerce.pagopa.identity.infrastructure.jwt.JwtAuthenticationFilter;
 import com.commerce.pagopa.identity.infrastructure.oauth.handler.OAuth2LoginFailureHandler;
@@ -38,6 +39,7 @@ public class SecurityConfig {
     private final CustomOAuth2UserService customOAuth2UserService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ApiAuthenticationEntryPoint apiAuthenticationEntryPoint;
+    private final ApiAccessDeniedHandler apiAccessDeniedHandler;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
@@ -50,7 +52,11 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(exception -> exception.authenticationEntryPoint(apiAuthenticationEntryPoint))
+                .exceptionHandling(
+                        exception -> exception
+                                .authenticationEntryPoint(apiAuthenticationEntryPoint)
+                                .accessDeniedHandler(apiAccessDeniedHandler)
+                )
                 .authorizeHttpRequests(
                         auth -> auth
                                 .dispatcherTypeMatchers(
