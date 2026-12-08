@@ -103,7 +103,7 @@
   - 응답 DTO·시그니처 변경 아님. 바디 없던 403이 기존 `ApiResponse` 에러 형식을 갖게 되는 변화다.
   - 문자열 요청 바디 없음 → ""·"  " 케이스 해당 없음.
 
-### TASK-021 🔲 `/api/v1/admin/**`를 Admin 체인에서 API 체인으로 이동 + 관리자 지식 동기화 인가 통합 테스트
+### TASK-021 ✅ `/api/v1/admin/**`를 Admin 체인에서 API 체인으로 이동 + 관리자 지식 동기화 인가 통합 테스트
 - 복잡도: 낮음~중간 (설정 2파일 + 통합 테스트 1파일)
 - 의존: TASK-020 (USER 403 케이스가 `$.error.code=COMMON_005`를 검증하므로)
 - 순서(테스트 먼저): 통합 테스트를 먼저 작성해 현재 동작(Admin 체인: 무토큰 302 `/admin/login`, POST는 CSRF 403)으로 실패하는 것을 확인한 뒤 설정을 바꾼다.
@@ -120,11 +120,11 @@
   - `./gradlew test --tests "com.commerce.pagopa.merchant.presentation.SellerUserRequestAuthIntegrationTest"`
   - `./gradlew test`
 - 완료 기준:
-  - [ ] `AdminSecurityConfig`에 `/api/v1/admin/**`가 남아 있지 않고, Thymeleaf 관리자 경로(`/admin`, `/admin/**`, `/admin-assets/**`, google-admin oauth2) 설정은 그대로
-  - [ ] `SecurityConfig`에 `/api/v1/admin/**` ADMIN 규칙이 `anyRequest` 앞에 있음
-  - [ ] `AssistantKnowledgeAdminAuthIntegrationTest` 케이스(무토큰 401 AUTH_001 / USER 403 COMMON_005 / ADMIN 204 + `syncAll` 호출 / CSRF 토큰 없이 ADMIN 204) 통과
-  - [ ] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
-  - [ ] Critic APPROVE
+  - [x] `AdminSecurityConfig`에 `/api/v1/admin/**`가 남아 있지 않고, Thymeleaf 관리자 경로(`/admin`, `/admin/**`, `/admin-assets/**`, google-admin oauth2) 설정은 그대로
+  - [x] `SecurityConfig`에 `/api/v1/admin/**` ADMIN 규칙이 `anyRequest` 앞에 있음
+  - [x] `AssistantKnowledgeAdminAuthIntegrationTest` 케이스(무토큰 401 AUTH_001 / USER 403 COMMON_005 / ADMIN 204 + `syncAll` 호출 / CSRF 토큰 없이 ADMIN 204) 통과
+  - [x] `./gradlew test` 전체 통과 (ApplicationModulithTest 포함)
+  - [x] Critic APPROVE
 - 메모:
   - **인증 방식 변경**: 이 API는 세션(Admin 체인, CSRF 필요) → JWT(API 체인, stateless, CSRF 비활성)로 바뀐다. 응답 DTO·시그니처 변경은 아니다. 관리자 Thymeleaf 화면은 세션 그대로.
   - 이 컨트롤러를 호출하는 기존 백엔드 테스트는 없다(src/test grep 결과 없음) → 깨질 기존 테스트 없음.
@@ -166,6 +166,7 @@
 | TASK-018 | 주문 취소 stale read 회귀 테스트 — 소유권 검사 후 다른 트랜잭션이 바꾼 주문 상태로 취소 가능 여부 판단 | 2026-12-02 | APPROVE | [sprint-05](docs/tasks/sprint-05-order-cancel-regression.md) |
 | TASK-019 | 판매자 승급 요청 인가 수정 — SecurityConfig 규칙 순서 + SellerSecurityConfig 원복 + 인가 통합 테스트 | 2026-12-08 | APPROVE | (스프린트 진행 중) |
 | TASK-020 | API 체인 403 응답을 ApiResponse JSON으로 통일 — ApiAccessDeniedHandler 추가 + SecurityConfig 등록 | 2026-12-08 | APPROVE | (스프린트 진행 중) |
+| TASK-021 | `/api/v1/admin/**`를 Admin 체인에서 API 체인으로 이동 + 관리자 지식 동기화 인가 통합 테스트 | 2026-12-08 | APPROVE | (스프린트 진행 중) |
 
 ## 블로킹 이슈
 
