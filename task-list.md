@@ -1,6 +1,6 @@
 # task-list.md
 > Planner Agent가 관리. 상태: 🔲 대기 / 🔄 진행중 / ✅ 완료 / ❌ 블로킹
-> 태스크 ID는 스프린트가 바뀌어도 이어서 매긴다 (스프린트마다 다시 001부터 시작하지 않음). **다음 ID: TASK-022**
+> 태스크 ID는 스프린트가 바뀌어도 이어서 매긴다 (스프린트마다 다시 001부터 시작하지 않음). **다음 ID: TASK-023**
 > 종료된 스프린트의 상세 내용은 `docs/tasks/`에 있다 (AGENTS.md Planner "스프린트 종료" 참고).
 
 ## 현재 스프린트: sprint-06 보안 필터 체인 인가·인증 실패 응답 정리 (브랜치 `sprint-06-seller-request-auth`)
@@ -132,6 +132,18 @@
   - Advisor 브리프는 ADMIN 케이스를 200으로 적었으나 컨트롤러가 204를 반환하므로 204로 검증한다(응답 코드는 바꾸지 않는다).
   - 문자열 요청 바디 없음(`{sourceId}` path variable 엔드포인트는 이번 테스트 대상 아님) → ""·"  " 케이스 해당 없음.
 
+### TASK-022 ✅ 비로그인 검색 기록 API 500 수정 — `@AuthenticationPrincipal` → `@CurrentUser UserIdentity`
+- 등록: Advisor 2026-12-08 (사용자 요청으로 TASK-021과 병렬 진행, worktree `task-022-anonymous-principal`에서 구현 후 cherry-pick. planner 분해 생략 — 범위가 작음)
+- 원인: `/api/v1/search-histories/**`는 permitAll이라 비로그인 principal이 문자열 "anonymousUser"이고, `@AuthenticationPrincipal(expression = "userId")`가 SpEL `EL1008E`(String에 userId 없음)로 500. Critic이 수정 전 코드로 재현 확인.
+- 구현: `discovery/presentation/SearchHistoryController` 3개 메서드를 `@Parameter(hidden = true) @CurrentUser UserIdentity user`로 교체(ProductController.search와 같은 방식), 쓰지 않게 된 HttpServletRequest/Response·GuestSessionCookieFactory 정리. URL·메서드·응답 DTO 불변.
+- 부수효과: 로그인 사용자에게는 이 API에서 게스트 세션 쿠키를 만들지 않는다. SearchHistoryService가 userId를 우선 사용하므로 동작 영향 없음.
+- 테스트: `discovery/presentation/SearchHistoryAnonymousIntegrationTest` — 비로그인 GET / DELETE 단건 / DELETE 전체 200(userId null, sessionId non-blank), USER GET 200(getHistories(1L, null)).
+- 범위 밖: 다른 컨트롤러의 `@AuthenticationPrincipal`은 모두 authenticated 경로라 변경하지 않음.
+- 완료 기준:
+  - [x] 새 테스트 4건 수정 전 실패·수정 후 통과
+  - [x] `./gradlew test` 전체 통과 (231 tests, 0 fail, 1 skip — Critic 실행), ApplicationModulithTest 포함
+  - [x] Critic APPROVE
+
 ## 백로그 (지난 스프린트에서 분리만 하고 아직 등록하지 않은 태스크)
 - 관리자 상품 상태 변경 API — pagopa-web `src/pages/admin/AdminProductsPage.js`가 `/admin/products/{productId}/status`에 `{status}` 바디를 보내지만 백엔드 엔드포인트 없음 (출처: TASK-008 메모)
   - (Advisor 2026-12-02 확인) 같은 파일은 상태 변경 PATCH 외에도 목록 조회 `GET /admin/products?page&size`(20·48행)와 삭제 `DELETE /admin/products/{id}`(101행)를 호출하지만, 백엔드에는 `/admin/products` 경로가 전혀 없음
@@ -167,6 +179,7 @@
 | TASK-019 | 판매자 승급 요청 인가 수정 — SecurityConfig 규칙 순서 + SellerSecurityConfig 원복 + 인가 통합 테스트 | 2026-12-08 | APPROVE | (스프린트 진행 중) |
 | TASK-020 | API 체인 403 응답을 ApiResponse JSON으로 통일 — ApiAccessDeniedHandler 추가 + SecurityConfig 등록 | 2026-12-08 | APPROVE | (스프린트 진행 중) |
 | TASK-021 | `/api/v1/admin/**`를 Admin 체인에서 API 체인으로 이동 + 관리자 지식 동기화 인가 통합 테스트 | 2026-12-08 | APPROVE | (스프린트 진행 중) |
+| TASK-022 | 비로그인 검색 기록 API 500 수정 — `@AuthenticationPrincipal` → `@CurrentUser UserIdentity` | 2026-12-08 | APPROVE | (스프린트 진행 중) |
 
 ## 블로킹 이슈
 
