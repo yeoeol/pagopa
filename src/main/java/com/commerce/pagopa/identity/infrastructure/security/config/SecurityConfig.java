@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -22,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import lombok.RequiredArgsConstructor;
 
+import com.commerce.pagopa.identity.infrastructure.handler.ApiAccessDeniedHandler;
 import com.commerce.pagopa.identity.infrastructure.handler.ApiAuthenticationEntryPoint;
 import com.commerce.pagopa.identity.infrastructure.jwt.JwtAuthenticationFilter;
 import com.commerce.pagopa.identity.infrastructure.oauth.handler.OAuth2LoginFailureHandler;
@@ -37,6 +39,7 @@ public class SecurityConfig {
     private final CustomOAuth2UserService customOAuth2UserService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ApiAuthenticationEntryPoint apiAuthenticationEntryPoint;
+    private final ApiAccessDeniedHandler apiAccessDeniedHandler;
     private final OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler;
     private final OAuth2LoginFailureHandler oAuth2LoginFailureHandler;
 
@@ -49,7 +52,11 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .exceptionHandling(exception -> exception.authenticationEntryPoint(apiAuthenticationEntryPoint))
+                .exceptionHandling(
+                        exception -> exception
+                                .authenticationEntryPoint(apiAuthenticationEntryPoint)
+                                .accessDeniedHandler(apiAccessDeniedHandler)
+                )
                 .authorizeHttpRequests(
                         auth -> auth
                                 .dispatcherTypeMatchers(
@@ -72,6 +79,10 @@ public class SecurityConfig {
                                 .hasRole("ADMIN")
                                 .requestMatchers("/api/v1/roles/**")
                                 .hasRole("ADMIN")
+                                .requestMatchers("/api/v1/admin/**")
+                                .hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/v1/sellers/request")
+                                .hasRole("USER")
                                 .requestMatchers("/api/v1/sellers/**")
                                 .hasRole("SELLER")
                                 .requestMatchers("/api/v1/local-test/**")
